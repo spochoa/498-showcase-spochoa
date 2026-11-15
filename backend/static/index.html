@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Personal Assistant Platform</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main id="app" class="page" aria-live="polite">
+      <p>Loading…</p>
+    </main>
+    <template id="jobs-template">
+      <section class="panel jobs-panel">
+        <h1>Scheduled jobs</h1>
+        <p class="jobs-status" role="status"></p>
+        <form class="job-form">
+          <label>Standalone prompt<textarea name="prompt" rows="3" required></textarea></label>
+          <label>Schedule<select name="kind"><option value="once">Once (UTC)</option><option value="cron">Recurring (UTC cron)</option></select></label>
+          <label>Run at (RFC3339 UTC)<input name="run_at" type="text" required></label>
+          <label hidden>Five-field UTC cron<input name="expression" type="text" placeholder="0 9 * * 1-5"></label>
+          <button type="submit">Create job</button>
+        </form>
+        <button class="refresh-jobs secondary" type="button">Refresh jobs</button>
+        <ul class="jobs-list"></ul>
+        <section class="job-history" aria-label="Selected job run history"></section>
+        <section class="run-conversation" aria-label="Selected run conversation"></section>
+        <button class="back-agents link-button" type="button">Back to agents</button>
+      </section>
+    </template>
+  </body>
+</html>
