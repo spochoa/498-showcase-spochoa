@@ -6,7 +6,7 @@ date_opened: 2026-11-15
 current_step: 4
 last_update: 2026-11-16
 human_review_gate: pending
-next_step: Student review of Section 4 Part 1. Do not draft Part 2 until reviewed.
+next_step: Student review of Section 4 Parts 2 and 3. Do not draft Part 4 yet.
 
 ## Context loaded
 
@@ -35,7 +35,7 @@ next_step: Student review of Section 4 Part 1. Do not draft Part 2 until reviewe
 - Section 1 (Problem): approved 2026-11-16 after the calendar/checklist gap was made primary and secondary claims were softened.
 - Section 2 (Technical Plan): approved with requested edits 2026-11-16; key name, first-call verification, local-showcase limitation, and cut line applied.
 - Section 3 (Alternatives): approved with requested existing-tools addition 2026-11-16; addition applied.
-- Section 4 (Detailed Implementation): Part 1 drafted 2026-11-16, awaiting review. Parts 2–4 not drafted. Review each part separately; current_step stays 4 until the design is finished.
+- Section 4 (Detailed Implementation): Part 1 approved with four edits 2026-11-16, applied. Parts 2 and 3 drafted together at student request, awaiting review. Part 4 not drafted. current_step stays 4 until the design is finished.
 
 ## Problem revision decisions (2026-11-16)
 
@@ -74,3 +74,12 @@ next_step: Student review of Section 4 Part 1. Do not draft Part 2 until reviewe
 - Foundation draft names settings, schema, database/auth/account functions, a shared default-deny route-policy function, UI shell functions, exact obsolete source/test deletions, supporting files, and new tests. Acceptance examples 1–7 mapped to current foundations and explicitly pending later parts.
 - Proposed implementation choices for review: separate Club Hub database with legacy schema rejection; join-code hash seeded on first startup; atomic first-core signup; last-core removal protection; authenticated data routes with explicit public auth/static-shell exceptions.
 - No application code or real model call performed. First real Toolkit verification remains the first implementation action, ahead of feature work.
+
+## Section 4 Parts 2 and 3 draft (2026-11-16)
+
+- Verified all 26 files in the Part 1 deletion manifest exist. Recorded additional agent references in retained files and historical/development materials; no additional tracked runtime module outside the manifest found. This is source verification only, not deletion.
+- Club event module is `backend/club_events.py`, distinct from the deleted agent stream `backend/events.py`.
+- Added no password reset/no login rate limiting to design and spec limitations; explicit initial `CLUB_JOIN_CODE` setup followed by core-board rotation.
+- Student requested Parts 2 and 3 together. Draft names event/checklist/task/schema/UI functions and tests, and Toolkit/draft/versioning/UI functions and tests. Maps numbered examples 1–4 and event deletion from 6 to Part 2, AI failures from 7 to Part 3; attendance/photo mappings deferred to optional Part 4.
+- Implementation choices proposed: simple native month grid, optimistic event/draft version checks, HTTPX for one bounded model call, Playwright for focused browser smoke checks. No application code, tests, or real Toolkit request executed during this design turn.
+- Stop for review before Part 4. current_step remains 4.

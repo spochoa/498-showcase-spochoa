@@ -13,7 +13,7 @@ The existing hackathon platform is historical context. Reuse only its accounts, 
 ## Access and permissions
 
 - All logged-in users are board members and can see all club information. Attendees are attendance records, not login accounts. There are no public pages or member accounts.
-- Sign-up requires the club join code. The first account created becomes core board.
+- Sign-up requires the club join code. It is first set by `CLUB_JOIN_CODE`; core board can change it afterward. The first account created becomes core board.
 - Directors and e-board mean the same role. Both e-board and core board can create and edit events, use checklists and AI drafts, upload attendance, add photos, and view attendance.
 - Only core board can change the join code, remove accounts, promote someone to core board, and delete events or photos.
 - Every route enforces authentication and the relevant role permissions on the server, including file access.
@@ -110,6 +110,8 @@ Failed generation or uploads preserve existing saved information and entered for
 7. A failed generation preserves previous drafts and allows Retry. A failed upload leaves existing attendance or photos intact.
 
 ## Limitations
+
+No password reset and no login rate limiting in this version.
 
 Credit tracking is out of scope: no event points, weighted credits, category credit totals, or requirement tracking. Attendance records and counts remain in scope.
 

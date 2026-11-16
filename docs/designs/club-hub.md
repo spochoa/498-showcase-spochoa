@@ -29,7 +29,7 @@ SQLite and files live in a configurable private runtime directory outside the pu
 
 **Showcase recommendation:** run the application locally on one laptop for the first-week-of-December demo, using fake attendance and photos. Keep database/file paths and secrets configurable so the same application can later run online for separate-device use. This local milestone does not yet deliver remote board access. Do not choose a hosting provider now. The planning estimate for later deployment is **1–2 working days** for a single server with persistent storage, HTTPS, secrets, backup/restore setup, and separate-device checks; allow more time if campus access or account setup delays it. That time would compete with finishing and testing the showcase workflow, so defer deployment until after the demo.
 
-**Limitations:** credit tracking (points, weighted credits, and requirements) is out of scope. The showcase runs on one laptop; online deployment for separate-device access is future work.
+**Limitations:** no password reset and no login rate limiting. Credit tracking (points, weighted credits, and requirements) is out of scope. The showcase runs on one laptop; online deployment for separate-device access is future work.
 
 **Cut line for the roughly two weeks until the showcase:** must ship = login with join code and roles, event form and calendar, readiness and My Tasks, computed dates, Generate with Accept/Edit/Redo. If time allows = attendance CSV import and tracker. Cut first = photo gallery. The attendance and photo rules above apply when those features are built; they are not promises for the showcase.
 
@@ -47,13 +47,13 @@ SQLite and files live in a configurable private runtime directory outside the pu
 
 ### Part 1 — Settings, database, accounts, and removal of the old application
 
-This part establishes the shared backend and login boundary. Parts 2–4 will be drafted and reviewed separately. The first implementation action remains the real Toolkit/Luna verification call described in Section 2, using fake input and recording only the endpoint, model identifier, and success/failure in `docs/egm/club-hub/IMPLEMENT.md`. That verification precedes the feature work below; Part 3 will enumerate the permanent Toolkit functions. No model call or application code is created during design.
+This part establishes the shared backend and login boundary. Parts 2 and 3 are drafted together at the student's request; Part 4 awaits a separate review. The first implementation action remains the real Toolkit/Luna verification call described in Section 2, using fake input and recording only the endpoint, model identifier, and success/failure in `docs/egm/club-hub/IMPLEMENT.md`. That verification precedes the feature work below; Part 3 will enumerate the permanent Toolkit functions. No model call or application code is created during design.
 
 #### `backend/settings.py` (changed)
 
 Keep `Settings`, `Settings.from_env()`, `_bool_env()`, and `Settings.validate()`, replacing agent configuration with Club Hub settings. Keep `SESSION_SECRET`, `SESSION_COOKIE_SECURE`, session lifetime, and password/body limits. Add configurable database and private runtime paths, club timezone (default `America/Detroit`), initial join code (`CLUB_JOIN_CODE`), `UMGPT_TOOLKIT_API_KEY`, Toolkit base URL, and Luna model identifier. Use the candidates in `docs/codex.md` only until the first real call verifies them. The key and initial join code must not appear in logs, responses, or committed files.
 
-Default to `runtime/club-hub.sqlite3`, separate from the old platform database. `validate()` requires the session secret and a valid timezone/path configuration, but a missing Toolkit key never prevents startup. Require `CLUB_JOIN_CODE` only when initializing a new club; subsequent starts use the stored hash. The photo and CSV limits/expiry settings belong to Part 4 if those features are built. No Docker, Codex login, MCP secret, or scheduler configuration remains.
+Default to `runtime/club-hub.sqlite3`, separate from the old platform database. `validate()` requires the session secret and a valid timezone/path configuration, but a missing Toolkit key never prevents startup. The join code is first set by `CLUB_JOIN_CODE`; core board can change it afterward. Require that environment variable only when initializing a new club; subsequent starts use the stored hash. The photo and CSV limits/expiry settings belong to Part 4 if those features are built. No Docker, Codex login, MCP secret, or scheduler configuration remains.
 
 #### `backend/db/schema.sql` (changed)
 
@@ -91,6 +91,10 @@ Delete these obsolete backend modules in full, including their routers, classes,
 
 Delete the tests and browser harness tied exclusively to the removed application: `tests/test_events.py`, `tests/test_jobs.py`, `tests/test_chat_downloads.py`, `tests/test_workspace.py`, `tests/test_chat_ui.py`, `tests/test_codex_process.py`, `tests/test_idle.py`, `tests/test_turns.py`, and `tests/chat_ui.cjs`. Replace their relevant authentication/startup guarantees with the Club Hub tests below. Preserve historical docs and slides as historical artifacts; `docs/codex.md` supplies configuration naming only and does not impose a Codex harness on Club Hub. Do not delete runtime data or Docker volumes as part of source removal.
 
+Removal verification: all **26** source/test files named above exist in the working tree (checked November 16, 2026). No missing manifest entries were found. Club events will use `backend/club_events.py`; do not recreate the old `backend/events.py`.
+
+Other remaining agent references found: `backend/main.py`, `backend/settings.py`, `backend/db/schema.sql`, `backend/auth.py` (cookie name), all three `backend/static/` assets, `pyproject.toml`, and `README.md`; these are already enumerated for replacement above. `.gitignore` retains `agent-runtime/` as a harmless protection for old private files. Historical references also remain in `docs/spec.md`, `docs/codex.md`, `docs/codex-sdk.md`, `docs/designs/personal-assistant-platform.md`, and the ten files under `docs/egm/personal-assistant-platform/`; preserve them as historical records. `slides.pdf` and `slides.pptx` are historical course artifacts. `.agents/skills/`, `.claude/skills/`, `AGENTS.md`, and `CLAUDE.md` are development instructions, not application runtime; keep them. No additional tracked agent runtime module outside the manifest was found.
+
 #### Supporting files (changed)
 
 - `pyproject.toml`: remove `openai-codex` and `croniter`, retain FastAPI/Uvicorn/Argon2 and Python packaging, and rename the package to `club-hub`. Later parts enumerate any HTTP/image/test dependencies they need.
@@ -116,3 +120,102 @@ Add `tests/test_database.py` with `test_fresh_database_and_reopen()`, `test_lega
 | 7 — failures preserve data | Startup without key and transactional rollback: `main.py`, `database.py`, `tests/test_startup.py`, `tests/test_database.py` | Part 3: Generate errors/retry; Part 4, if time allows: upload errors/retry |
 
 These are design mappings, not claims that examples pass. Subsequent parts will replace the remaining mappings with exact files and functions. No acceptance example is considered implemented by this document.
+
+### Part 2 — Events, calendar, readiness, checklist dates, and My Tasks
+
+#### `backend/db/schema.sql` and `backend/database.py` (changed)
+
+Add `club_events`: UUID `id`, nonblank `name`, ISO local `event_date`, nullable local `event_time`, nullable `director_id` and `marketing_id` referencing users with `ON DELETE SET NULL`, type, location, description, attendance-form URL, speaker text, agenda URL, extra flyer links, speaker/agenda Not applicable flags, integer `version`, and created/updated UTC timestamps. Only name and valid date are required to save a draft event. Text fields default empty; Not applicable flags default false. Reject simultaneous Not applicable and a supplied speaker/agenda value. Validate extra links as a bounded list of HTTP(S) links. Account removal clears references and increments affected event versions in `accounts.remove_account()` so an old form cannot restore removed assignments.
+
+Add `event_checklist`, keyed by `(event_id, item)`, with cascading event deletion, item restricted to flyer, Instagram post, story before, or story day, and nullable completion timestamp. Four entries are created atomically with each event. Marketing completion is derived from flyer and post timestamps, independent of readiness; no duplicate Complete flag is stored. Checklist writes also increment the event version. Dates/readiness remain computed, not duplicated in tables. Index event date and marketing assignment.
+
+Add `database.migrate_club_schema()` and `database.migrate_events()`; call them from `initialize_database()` inside an immediate transaction, recording each schema version only after successful migration. Fresh databases and existing Part 1 databases arrive at the same schema. Roll back failures. This migration framework also runs the Part 3 draft migration below; legacy platform rejection remains before any write.
+
+#### `backend/club_events.py` (new)
+
+- `validate_event_payload()` allowlists the event fields, bounds text/links, validates ISO date/time and referenced accounts, and permits incomplete records. Unknown or model-supplied control fields are rejected. `get_event_record()` loads the stored event or returns 404. `serialize_event()` adds display names, missing fields, information status, checklist dates/completion, and current version through the functions below.
+- `missing_event_fields()` returns stable, human-readable names for missing director, name/date/time, type, location, description, attendance link, speaker/agenda choice, and marketing assignment. Whitespace is missing; explicit Not applicable satisfies speaker/agenda. Caption and generated drafts never affect readiness. `information_status()` returns Empty when only name/date are supplied, Partly filled when any required field is missing, otherwise Complete.
+- `create_event()` handles `POST /api/events`, inserting event and checklist atomically. `list_events()` handles `GET /api/events?start=...&end=...`, returning a bounded date range for the calendar. `get_event()` handles `GET /api/events/{id}`. `update_event()` handles `PATCH /api/events/{id}`, requiring the submitted version and updating only when it matches; mismatch returns 409 without changing records.
+- `set_checklist_item()` handles `PUT /api/events/{id}/checklist/{item}`, with a completion boolean and expected event version. `complete_marketing()` handles `POST /api/events/{id}/complete`, setting flyer and Instagram-post completion together without touching story completion. Both are available to either board role and return the new version. Clearing either item reopens marketing work; completing event information alone never marks anything done. Incomplete information does not block a manual completion decision.
+- `delete_event()` handles `DELETE /api/events/{id}`, core only, using a transaction and foreign-key cascades. There are no attendance/photos yet; Part 4 must add its cleanup before those features are enabled.
+
+#### `backend/checklists.py` (new)
+
+`compute_checklist_dates(event_date)` returns calendar dates at minus seven days, minus five days, minus one day, and the event day. `club_today(now, timezone)` converts an injectable aware timestamp to the configured club date. `checklist_status(due_date, completed_at, today)` marks an unfinished item late only when its due date is strictly earlier than today; display Late: post now. A deadline today is not overdue. `marketing_complete(checklist)` checks flyer and post completion only. Date edits recalculate suggested dates and retain completion timestamps. These are ordinary date calculations without model involvement, scheduling, or notifications.
+
+#### `backend/tasks.py` (new)
+
+`list_my_tasks()` handles `GET /api/my-tasks`, selecting events assigned to the authenticated account, not an arbitrary requested user. `task_status()` derives Waiting on info, Ready to make, or Complete from the same readiness and checklist functions used by the calendar. `sort_tasks()` puts unfinished ready events first, waiting events second, completed events last, then orders by event date and ID. Include exact missing fields and director display name (or Director not assigned). Story states remain visible even after marketing Complete. No copied task record or handoff notification is created.
+
+#### `backend/auth.py`, `backend/main.py`, `backend/accounts.py` (changed)
+
+Extend the central `authorize_request()` registry for every route above: board for event reads/creation/editing/checklist/Complete and My Tasks, core for event deletion. Register the `club_events` and `tasks` routers in `create_app()`. Extend `remove_account()` as specified above to clear assignments while preserving event history and invalidating old versions. The shared authorization dependency remains the only role check.
+
+#### `backend/static/app.js`, `backend/static/index.html`, `backend/static/styles.css` (changed)
+
+Add `renderCalendar()`, `loadCalendarMonth()`, `renderEventForm()`, `saveEvent()`, `renderReadiness()`, `renderChecklist()`, `submitChecklistItem()`, `submitMarketingComplete()`, `submitEventDeletion()`, `renderMyTasks()`, and `showEditConflict()`. Render a month grid with dated event links and separate information/marketing statuses. The form saves incomplete records and shows missing-field guidance; speaker and agenda each have an explicit Not applicable choice. Use account choices for director/marketing. My Tasks lists status, missing details, director, and computed dates, with ready work first. Refresh the current event/calendar/tasks after saves and when views are reopened; no push notifications are required.
+
+Keep form input on 409 and offer Reload latest for review rather than automatically overwriting or retrying the old version. Hide delete controls for e-board while retaining server enforcement. Insert user content with text nodes; allow only validated HTTP(S) links. Update the HTML app region and CSS for the calendar grid, forms, status badges, tasks, and narrow screens. No calendar library is needed for this small month view.
+
+#### Tests and acceptance mapping
+
+Add `tests/test_club_events.py`: `test_incomplete_event_can_be_saved()`, `test_na_choices_and_required_details()`, `test_readiness_updates_after_edit()`, `test_stale_edit_rejected()`, `test_assignment_removed_without_deleting_event()`, `test_complete_marks_flyer_and_post_only()`, `test_event_date_change_preserves_completed_work()`, and `test_core_only_event_delete()`. Add `tests/test_checklists.py`: `test_november_20_deadlines()`, `test_month_year_and_leap_boundaries()`, `test_today_is_not_late()`, `test_completed_item_is_not_late()`, and `test_club_timezone_date_boundary()`.
+
+Add `tests/test_tasks.py`: `test_assigned_incomplete_event_appears_immediately()`, `test_ready_waiting_complete_order()`, `test_exact_missing_fields_and_director()`, `test_other_members_tasks_not_returned()`, and `test_readiness_changes_without_handoff()`. Extend `tests/test_database.py` with `test_event_migration_and_reopen()` and `test_failed_migration_rolls_back()`, and extend the route matrix in `tests/test_permissions.py` for all added routes.
+
+Add `tests/club_hub_ui.cjs` as a browser smoke harness with `checkCalendarAndTasks()` and `checkEditConflict()`; `tests/test_club_hub_ui.py` exposes `test_calendar_and_tasks_flow()` and `test_stale_form_keeps_input()`. Run against temporary databases and fake accounts. Add Playwright as a development-only browser-test dependency through `package.json` and `package-lock.json` (new), and HTTPX under test extras in `pyproject.toml`; no browser-test dependency ships to product users. `README.md` records the test commands and local browser setup. These UI files will also host Part 3 draft checks below.
+
+| Acceptance example | Files and functions providing coverage |
+| --- | --- |
+| 1 — missing fields clear automatically | `club_events.missing_event_fields()`, `information_status()`, `update_event()`; `tasks.list_my_tasks()`; `app.js` readiness/calendar/tasks renderers; `test_readiness_updates_after_edit()` and UI `checkCalendarAndTasks()` |
+| 2 — Not applicable | `club_events.validate_event_payload()`, `missing_event_fields()`; `app.js.renderEventForm()`; `test_na_choices_and_required_details()` |
+| 3 — dates/late flags | `checklists.compute_checklist_dates()`, `club_today()`, `checklist_status()`; `app.js.renderChecklist()`; all named tests in `test_checklists.py` |
+| 4 — marketing completion distinct | `club_events.complete_marketing()`, `set_checklist_item()`; `checklists.marketing_complete()`; `app.js.submitMarketingComplete()`; `test_complete_marks_flyer_and_post_only()` |
+| 6 — core-only event deletion portion | `club_events.delete_event()`, `auth.authorize_request()`, `app.js.submitEventDeletion()`; `test_core_only_event_delete()` and permission matrix. Photo portions remain Part 4. |
+
+### Part 3 — Generate, Accept, Edit, Redo, and Toolkit
+
+#### `backend/toolkit.py` (new)
+
+`build_draft_prompt()` selects only event text needed for the requested caption, flyer notes, or optional agenda, plus an optional bounded Redo note. Exclude attendee data, photos, passwords, roles, and keys. `request_draft_text()` makes one asynchronous HTTP request to the verified Toolkit endpoint/model with the server key; use a 30-second timeout, bounded output, and no automatic retries. No shell, subprocess, tools, or container is available to the model. The first real verification call uses this same request shape with fake details; record the verified configuration in the implementation ledger, never the key. Use the response format supported by that verified endpoint, not an assumed provider feature.
+
+`parse_draft_response()` requires a text response encoding an object with exactly the requested draft keys, nonempty string values, no unknown fields, and at most 8,000 characters per draft. Reject malformed output rather than applying partial results. `ToolkitDraftError` carries a safe user-facing message for missing key, timeout, rejected credentials, or invalid/unavailable response, without propagating raw upstream bodies or secrets. Bound the total response body to 128 KiB. No alternate model is chosen silently.
+
+#### `backend/db/schema.sql` and `backend/database.py` (changed)
+
+Add `event_drafts` keyed by `(event_id, kind)`, with cascading event deletion; kind restricted to caption, flyer notes, or agenda; text, state (proposed/accepted/edited), integer version, and updated UTC timestamp. Add `database.migrate_drafts()` using the migration framework from Part 2. Do not place generated content in event fields, checklist state, or permissions. Draft text is stored as plain text, not trusted HTML.
+
+#### `backend/drafts.py` (new)
+
+`list_drafts()` handles `GET /api/events/{id}/drafts`. `generate_drafts()` handles `POST /api/events/{id}/drafts/generate` for caption/flyer notes plus the optional agenda choice. `redo_draft()` handles `POST /api/events/{id}/drafts/{kind}/redo` for one kind and optional note. Both use `toolkit.request_draft_text()` exactly once per user action and preserve all prior content on failure. Return a plain error and allow a manual Retry; never mark event work complete.
+
+Before a call, `snapshot_draft_versions()` reads the event version and affected draft versions without holding a write transaction during the network wait. After parsing, `save_generated_drafts()` opens a short transaction, checks that the event still exists and all captured versions still match (including a previously absent draft), then saves the whole requested set as proposed. A conflicting edit or deleted event discards the response and returns a safe 409/404, preserving newer content. Re-resolve the session before committing so a removed account cannot save an in-flight result.
+
+`accept_draft()` handles `POST /api/events/{id}/drafts/{kind}/accept`, requiring its expected version and marking the stored text accepted. `edit_draft()` handles `PUT /api/events/{id}/drafts/{kind}`, accepting bounded plain text and expected version and marking it edited. Both call `validate_draft_kind()` and `save_draft_change()` and reject unknown fields or stale versions. Draft accept/edit never rewrites event details or checklist completion. Independent draft versions let changes to one kind preserve the others.
+
+#### `backend/settings.py`, `backend/auth.py`, `backend/main.py`, `pyproject.toml` (changed)
+
+Make `Settings.from_env()` read `UMGPT_TOOLKIT_API_KEY`, `UMGPT_TOOLKIT_BASE_URL`, and `UMGPT_TOOLKIT_MODEL`, with the verified endpoint/model documented before integration. Leave the key optional at startup; missing-key errors arise only from Generate/Redo. Add bounded-call settings used by `request_draft_text()`. Keep credentials out of settings representations and logs. Add HTTPX for the server request (also used by the test client); no OpenAI SDK, Codex dependency, or agent runtime is needed. Select/pin its version during implementation, recording the choice.
+
+Register the drafts router in `create_app()`, adding board access to the central `authorize_request()` registry for every draft route. Preserve same-origin protection on mutations. Account/role revalidation after the external call uses the same shared authorization function; no second role checker is introduced. `main.unexpected_error()` logs a redacted failure, not provider request bodies, headers, or prompt content.
+
+#### `backend/static/app.js`, `backend/static/index.html`, `backend/static/styles.css` (changed)
+
+Add `renderDrafts()`, `submitGenerate()`, `submitAcceptDraft()`, `beginEditDraft()`, `submitEditDraft()`, and `submitRedoDraft()`. Present each draft independently with Accept, Edit, and Redo plus an optional revision-note input. Disable the relevant buttons while a request is in flight; keep existing text visible. On failure, show a plain inline error and Retry for the same action without clearing edits or blocking the rest of the page. On conflict, preserve local edits and offer to reload the affected draft.
+
+Use text nodes/textarea values for all generated and edited text, never `innerHTML` or Markdown-to-HTML. The client accepts only the requested known draft fields; server validation remains authoritative. `renderEventForm()` incorporates the draft region without counting it toward readiness. HTML/CSS provide the draft cards, edit fields, busy states, and plain errors.
+
+#### Tests and acceptance mapping
+
+Add `tests/test_toolkit.py`: `test_missing_key_is_plain_error()`, `test_one_call_uses_configured_endpoint_and_model()`, `test_prompt_omits_private_data()`, `test_timeout_and_provider_error_redacted()`, `test_invalid_extra_or_oversize_output_rejected()`, and `test_no_automatic_retry()`, using a mocked HTTP transport. The one real-call prerequisite remains separate from repeatable tests and never runs automatically against paid credentials.
+
+Add `tests/test_drafts.py`: `test_generate_requested_fields_only()`, `test_accept_edit_redo_are_independent()`, `test_redo_note_and_selected_kind()`, `test_failed_generate_preserves_previous_text()`, `test_missing_key_leaves_event_routes_working()`, `test_stale_or_deleted_event_does_not_save_response()`, `test_concurrent_draft_edit_preserved()`, `test_removed_session_cannot_save_response()`, and `test_drafts_never_change_event_dates_or_completion()`. Extend `tests/test_database.py` with `test_draft_migration_and_reopen()` and `tests/test_permissions.py` with the draft route matrix.
+
+Extend `tests/club_hub_ui.cjs` with `checkDraftActions()` and `checkDraftTextSafety()` and `tests/test_club_hub_ui.py` with `test_generate_accept_edit_redo_and_retry()` and `test_model_html_displays_as_text()`. Use fake model responses containing script/HTML-like text and a simulated failed call; verify no execution, prior content retained, and the calendar still usable.
+
+| Acceptance example | Files and functions providing coverage |
+| --- | --- |
+| 7 — failed generation preserves drafts and Retry | `toolkit.request_draft_text()`, `drafts.generate_drafts()`, `redo_draft()`, `save_generated_drafts()`; `app.js.submitGenerate()`, `submitRedoDraft()`; failure tests in `test_toolkit.py`, `test_drafts.py`, and UI `checkDraftActions()` |
+| 1, 2, 4 — AI does not alter readiness or marketing completion | Draft-only schema and `drafts.save_generated_drafts()`/`save_draft_change()`; `test_drafts_never_change_event_dates_or_completion()`; event functions remain authoritative |
+
+Generate/Accept/Edit/Redo, escaped output, and key isolation also satisfy the spec's AI requirements beyond the numbered examples. Example 5 and the photo/upload portions of examples 6–7 remain explicitly for Part 4, if time allows. Part 4 has not been drafted or authorized for implementation by this review.
