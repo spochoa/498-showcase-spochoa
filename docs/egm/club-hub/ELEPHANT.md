@@ -6,7 +6,7 @@ date_opened: 2026-11-15
 current_step: 4
 last_update: 2026-11-16
 human_review_gate: pending
-next_step: Student review of Section 3, Alternatives. Do not draft Section 4 yet.
+next_step: Student review of Section 4 Part 1. Do not draft Part 2 until reviewed.
 
 ## Context loaded
 
@@ -34,8 +34,8 @@ next_step: Student review of Section 3, Alternatives. Do not draft Section 4 yet
 
 - Section 1 (Problem): approved 2026-11-16 after the calendar/checklist gap was made primary and secondary claims were softened.
 - Section 2 (Technical Plan): approved with requested edits 2026-11-16; key name, first-call verification, local-showcase limitation, and cut line applied.
-- Section 3 (Alternatives): drafted 2026-11-16; awaiting student review.
-- Section 4 (Detailed Implementation): not drafted or approved.
+- Section 3 (Alternatives): approved with requested existing-tools addition 2026-11-16; addition applied.
+- Section 4 (Detailed Implementation): Part 1 drafted 2026-11-16, awaiting review. Parts 2–4 not drafted. Review each part separately; current_step stays 4 until the design is finished.
 
 ## Problem revision decisions (2026-11-16)
 
@@ -66,3 +66,11 @@ next_step: Student review of Section 3, Alternatives. Do not draft Section 4 yet
 - First implementation step is one real Toolkit call with fake event details to verify the endpoint and Luna identifier. docs/codex.md provides candidates, not proof that the current key works. No call made during design.
 - Showcase runs on one laptop; online separate-device deployment is future work. About two weeks remain: must ship authentication/join code/roles, events/calendar, readiness/My Tasks, computed dates, and Generate with Accept/Edit/Redo; attendance if time allows; photos cut first.
 - Section 3 records rejected or deferred alternatives and is awaiting review. Section 4 remains untouched. current_step stays 4 until the document is finished.
+
+## Section 4 Part 1 draft (2026-11-16)
+
+- Student approved Section 3 with an entry rejecting Sheets/Airtable/Notion plus scripts because the combined calendar/readiness/deadline/task workflow requires extra glue. Entry added.
+- Student requests four separately reviewed implementation parts: foundation/removal; events/calendar/tasks/dates; AI drafts/Toolkit; optional attendance/photos. Only Part 1 drafted this turn.
+- Foundation draft names settings, schema, database/auth/account functions, a shared default-deny route-policy function, UI shell functions, exact obsolete source/test deletions, supporting files, and new tests. Acceptance examples 1–7 mapped to current foundations and explicitly pending later parts.
+- Proposed implementation choices for review: separate Club Hub database with legacy schema rejection; join-code hash seeded on first startup; atomic first-core signup; last-core removal protection; authenticated data routes with explicit public auth/static-shell exceptions.
+- No application code or real model call performed. First real Toolkit verification remains the first implementation action, ahead of feature work.
