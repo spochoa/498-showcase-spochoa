@@ -6,7 +6,7 @@ date_opened: 2026-11-15
 current_step: 4
 last_update: 2026-11-16
 human_review_gate: pending
-next_step: Student review of Section 2, Technical Plan. Do not draft Sections 3 or 4 yet.
+next_step: Student review of Section 3, Alternatives. Do not draft Section 4 yet.
 
 ## Context loaded
 
@@ -33,8 +33,9 @@ next_step: Student review of Section 2, Technical Plan. Do not draft Sections 3 
 ## Section status
 
 - Section 1 (Problem): approved 2026-11-16 after the calendar/checklist gap was made primary and secondary claims were softened.
-- Section 2 (Technical Plan): drafted 2026-11-16; awaiting student review.
-- Sections 3–4: not drafted or approved. Leave their existing placeholders until Section 2 review is complete.
+- Section 2 (Technical Plan): approved with requested edits 2026-11-16; key name, first-call verification, local-showcase limitation, and cut line applied.
+- Section 3 (Alternatives): drafted 2026-11-16; awaiting student review.
+- Section 4 (Detailed Implementation): not drafted or approved.
 
 ## Problem revision decisions (2026-11-16)
 
@@ -58,3 +59,10 @@ next_step: Student review of Section 2, Technical Plan. Do not draft Sections 3 
 - Model output is escaped untrusted text restricted to requested draft fields. No authority to mutate event fields or completion.
 - Proposed stale-edit handling: record-version check rejects stale saves while preserving unsaved input for review.
 - Removed first-person plan wording. Section 2 revised and awaiting student review; Sections 3 and 4 remain undrafted, current_step remains 4.
+
+## Section 3 handoff decisions (2026-11-16)
+
+- Standardize active design and spec on `UMGPT_TOOLKIT_API_KEY`, matching the env_key in docs/codex.md. Earlier ledger entries retain their historical spelling and are superseded.
+- First implementation step is one real Toolkit call with fake event details to verify the endpoint and Luna identifier. docs/codex.md provides candidates, not proof that the current key works. No call made during design.
+- Showcase runs on one laptop; online separate-device deployment is future work. About two weeks remain: must ship authentication/join code/roles, events/calendar, readiness/My Tasks, computed dates, and Generate with Accept/Edit/Redo; attendance if time allows; photos cut first.
+- Section 3 records rejected or deferred alternatives and is awaiting review. Section 4 remains untouched. current_step stays 4 until the document is finished.

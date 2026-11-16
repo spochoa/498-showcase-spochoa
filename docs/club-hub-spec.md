@@ -73,7 +73,7 @@ Dates are guidance, not enforced posting times. Date changes update suggested de
 
 Generate uses the event details to draft an Instagram caption, flyer notes, and, optionally, an agenda outline. Each draft supports Accept, Edit, and Redo independently. Redo accepts an optional instruction or note. Accepted or edited content is saved with the event.
 
-Use one server-side U-M GPT Toolkit call with Luna for captions and flyer notes (and the optional agenda draft), with the key in the server environment variable `UM_GPT_TOOLKIT_API_KEY`. A missing key or failed call shows a plain Generate error, preserves existing content, and leaves the rest of the app working. Treat model output as untrusted text: escape it for display and allow it to fill only the requested draft fields. AI never posts, marks marketing work complete, or sets dates. The board reviews and uses the drafts manually.
+Use one server-side U-M GPT Toolkit call with Luna for captions and flyer notes (and the optional agenda draft), with the key in the server environment variable `UMGPT_TOOLKIT_API_KEY`. A missing key or failed call shows a plain Generate error, preserves existing content, and leaves the rest of the app working. Treat model output as untrusted text: escape it for display and allow it to fill only the requested draft fields. AI never posts, marks marketing work complete, or sets dates. The board reviews and uses the drafts manually.
 
 ## Attendance
 
@@ -112,6 +112,8 @@ Failed generation or uploads preserve existing saved information and entered for
 ## Limitations
 
 Credit tracking is out of scope: no event points, weighted credits, category credit totals, or requirement tracking. Attendance records and counts remain in scope.
+
+The showcase runs on one laptop. Online deployment for separate-device access is future work. With roughly two weeks remaining, the required showcase scope is login with join code and roles, event form and calendar, readiness and My Tasks, computed dates, and Generate with Accept/Edit/Redo. Attendance CSV import and tracker are included if time allows; the photo gallery is cut first. Deferred feature requirements apply when those features are built.
 
 ## Boundaries and next step
 
