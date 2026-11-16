@@ -14,7 +14,7 @@ The existing hackathon platform is historical context. Reuse only its accounts, 
 
 - All logged-in users are board members and can see all club information. Attendees are attendance records, not login accounts. There are no public pages or member accounts.
 - Sign-up requires the club join code. The first account created becomes core board.
-- Directors and e-board mean the same role. Both e-board and core board can create and edit events, use checklists and AI drafts, upload attendance, add photos, and customize attendance settings.
+- Directors and e-board mean the same role. Both e-board and core board can create and edit events, use checklists and AI drafts, upload attendance, add photos, and view attendance.
 - Only core board can change the join code, remove accounts, promote someone to core board, and delete events or photos.
 - Every route enforces authentication and the relevant role permissions on the server, including file access.
 
@@ -73,25 +73,21 @@ Dates are guidance, not enforced posting times. Date changes update suggested de
 
 Generate uses the event details to draft an Instagram caption, flyer notes, and, optionally, an agenda outline. Each draft supports Accept, Edit, and Redo independently. Redo accepts an optional instruction or note. Accepted or edited content is saved with the event.
 
-AI never posts, marks marketing work complete, or sets dates. The board reviews and uses the drafts manually.
+Use one server-side U-M GPT Toolkit call with Luna for captions and flyer notes (and the optional agenda draft), with the key in the server environment variable `UM_GPT_TOOLKIT_API_KEY`. A missing key or failed call shows a plain Generate error, preserves existing content, and leaves the rest of the app working. Treat model output as untrusted text: escape it for display and allow it to fill only the requested draft fields. AI never posts, marks marketing work complete, or sets dates. The board reviews and uses the drafts manually.
 
 ## Attendance
 
 Google Forms remains the collection tool. Board members upload an event's exported CSV and map its name and email columns. The event page shows attendees and a unique attendee count.
 
-Email identifies an attendee across events; trim surrounding whitespace and compare emails without case differences. Duplicate emails within a file or already credited for that event are skipped. A later upload adds newly seen attendees to that event; it never replaces the existing list or awards the same email credit twice for the same event. Invalid rows are reported with a reason rather than silently credited.
+Email identifies an attendee across events; trim surrounding whitespace and compare emails without case differences. Duplicate emails within a file or already present for that event are skipped. A later upload adds newly seen attendees to that event; it never replaces the existing list or counts the same email twice for the same event. Invalid rows are reported with a reason rather than silently imported.
 
-The board-only tracker contains one attendee row per email, one column per event, category totals, and total event points. Names are display information, not the deduplication key. People with the same name and different emails remain distinct.
-
-E-board/directors and core board can tailor attendance categories, category requirements, and each event's category credit and overall point value. Category credits and overall points are separate so clubs can decide how a double-value event counts toward a requirement. Totals are derived from unique attendance and the event's configured credits; they are not incremented again by repeat uploads. Editing event credits updates the corresponding totals.
-
-The example club setup has Professional (requirement 2), Professional Office Hours or POH (requirement 1), and Internal (requirement 3). Corporate Mixer and National Convention Readiness can be configured as double-value events. These are configurable examples rather than universal club rules. A point value of 1 is the ordinary default; the board chooses exceptions.
+The board-only tracker contains one attendee row per email, one column per event, and attendance counts. Names are display information, not the deduplication key. People with the same name and different emails remain distinct.
 
 There is no corrected-file replacement workflow in this version. Re-uploading a file cannot remove a mistaken attendance record; manual correction tools are deferred. This is a limitation of the agreed additive upload model.
 
 ## Photos
 
-Each event has a gallery with thumbnails. Allow up to 20 photos per event and 10 MB per photo. Uploaded images receive random storage names and have GPS metadata stripped before serving. Original filenames do not become storage paths. Serve images and thumbnails only to logged-in board members.
+Each event has a gallery with thumbnails. Allow up to 20 photos total per event across all uploads, and 10 MB per photo. These limits were proposed during the workflow discussion and accepted by the student; 20 is not a per-upload allowance. Uploaded images receive random storage names and have GPS metadata stripped before serving. Original filenames do not become storage paths. Serve images and thumbnails only to logged-in board members.
 
 Both roles can upload photos; only core board can delete them. Photos and attendance data must not be committed to git. Use fake data for demos.
 
@@ -99,9 +95,9 @@ Both roles can upload photos; only core board can delete them. Photos and attend
 
 Keep removal simple. Removing an account preserves event records and attendance history and clears its account assignments, including director or marketing assignments where applicable. Missing required assignments become visible through the normal completeness rules; there is no special reassignment workflow.
 
-Deleting an event removes it from the calendar, tasks, gallery, and attendance tracker, including its contribution to totals. Event deletion is core-board-only. Treat this as deletion of the event's associated records, not of attendee records or attendance at other events.
+Deleting an event removes it from the calendar, tasks, gallery, and attendance tracker, including its contribution to attendance counts. Event deletion is core-board-only. Treat this as deletion of the event's associated records, not of attendee records or attendance at other events.
 
-Failed generation or uploads preserve existing saved information and entered form details and show a short error with Retry. Failed operations do not mark work complete. A failed CSV import must not partially award credits; repeated successful uploads remain safe through per-event email deduplication. Failed photo uploads do not leave visible broken gallery entries or consume a permanent upload slot.
+Failed generation or uploads preserve existing saved information and entered form details and show a short error with Retry. Failed operations do not mark work complete. A failed CSV import must not partially import attendance; repeated successful uploads remain safe through per-event email deduplication. Failed photo uploads do not leave visible broken gallery entries or consume a permanent upload slot.
 
 ## Acceptance examples
 
@@ -109,10 +105,13 @@ Failed generation or uploads preserve existing saved information and entered for
 2. An event without a speaker or agenda becomes ready when each is explicitly marked Not applicable and its other required details are filled in.
 3. For an event on November 20, the flyer is due November 13, the Instagram post November 15, and stories November 19 and 20. Past unfinished deadlines show Late: post now; completed items do not.
 4. Finishing event details does not activate marketing completion. Marketing uses Complete after the flyer is finished and the Instagram post is published manually.
-5. Uploading a CSV twice awards one attendance credit per email for that event. A subsequent CSV containing an additional email adds only that attendee. The same email can receive credit at another event.
-6. A configured two-credit professional event contributes two professional credits and its configured overall points exactly once for each attendee. The tracker compares category totals with the configured requirements.
-7. A 21st photo or a photo exceeding 10 MB is rejected with a useful error. Logged-out requests cannot retrieve gallery files or thumbnails. E-board cannot delete a photo or event through either the interface or a direct request.
-8. A failed generation preserves previous drafts and allows Retry. A failed upload leaves existing attendance or photos intact.
+5. Uploading a CSV twice records each email once for that event. A subsequent CSV containing an additional email adds only that attendee. The same email can attend another event.
+6. A 21st photo or a photo exceeding 10 MB is rejected with a useful error. Logged-out requests cannot retrieve gallery files or thumbnails. E-board cannot delete a photo or event through either the interface or a direct request.
+7. A failed generation preserves previous drafts and allows Retry. A failed upload leaves existing attendance or photos intact.
+
+## Limitations
+
+Credit tracking is out of scope: no event points, weighted credits, category credit totals, or requirement tracking. Attendance records and counts remain in scope.
 
 ## Boundaries and next step
 

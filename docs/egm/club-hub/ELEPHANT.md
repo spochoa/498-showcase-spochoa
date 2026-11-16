@@ -49,3 +49,12 @@ next_step: Student review of Section 2, Technical Plan. Do not draft Sections 3 
 - Proposed deployment effort is a planning estimate of 1–2 working days plus any external account/access delays, to weigh against the early-December showcase.
 - Section 2 proposes private runtime storage, authenticated photo access, session-owned temporary CSVs deleted after import or one-hour expiry, and transactional attendance imports. These details await review.
 - Keep current_step at 4 until the design document is finished, per student direction. Stop after Section 2 for review.
+
+## Section 2 review edits (2026-11-16)
+
+- Credit tracking is explicitly out of scope, superseding earlier proposals; removed point/credit requirements from the spec and recorded this limitation in both documents.
+- Photo limits came from the assistant's proposal accepted with “ok”: 20 total per event across uploads, 10 MB per photo. Spec now makes that explicit.
+- Use U-M GPT Toolkit with Luna and server-only `UM_GPT_TOOLKIT_API_KEY`; exact accessible model identifier must be verified, not assumed. Missing key or request failure affects Generate only.
+- Model output is escaped untrusted text restricted to requested draft fields. No authority to mutate event fields or completion.
+- Proposed stale-edit handling: record-version check rejects stale saves while preserving unsaved input for review.
+- Removed first-person plan wording. Section 2 revised and awaiting student review; Sections 3 and 4 remain undrafted, current_step remains 4.
