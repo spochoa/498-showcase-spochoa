@@ -3,10 +3,10 @@
 feature: club-hub
 design_doc_path: docs/designs/club-hub.md
 date_opened: 2026-11-15
-current_step: 5
+current_step: 4
 last_update: 2026-11-16
 human_review_gate: pending
-next_step: Review Problem section, then develop Technical Plan.
+next_step: Student review of Section 2, Technical Plan. Do not draft Sections 3 or 4 yet.
 
 ## Context loaded
 
@@ -32,10 +32,20 @@ next_step: Review Problem section, then develop Technical Plan.
 
 ## Section status
 
-- Section 1 (Problem): drafted 2026-11-15; revised 2026-11-16 following student feedback. Centers calendar events with empty pre-event checklists and marketing discovering gaps by noticing and texting. Instagram dates worked out by hand and attendance/photos kept in separate places are secondary. Removes credit-rule wording and claims about errors. Revised text awaits review.
-- Sections 2–4: not drafted or approved. The technical proposal is preliminary; selecting online use does not imply approval of every architectural detail.
+- Section 1 (Problem): approved 2026-11-16 after the calendar/checklist gap was made primary and secondary claims were softened.
+- Section 2 (Technical Plan): drafted 2026-11-16; awaiting student review.
+- Sections 3–4: not drafted or approved. Leave their existing placeholders until Section 2 review is complete.
 
 ## Problem revision decisions (2026-11-16)
 
 - Student retains separate-device access as the goal. Hosting provider selection belongs in the technical plan and must weigh setup time against the first-week-of-December showcase.
 - Credit-rule wording originated in the earlier attendance table and the student's request to let clubs tailor it. Student now disputes that framing; remove it from Problem. Do not treat credit tracking as reaffirmed scope: reconcile the attendance specification during Technical Plan before carrying it into implementation.
+
+## Technical plan directions (2026-11-16)
+
+- Student explicitly requests reuse of accounts, sessions, SQLite, and FastAPI; remove agents, containers, jobs, and related startup requirements from the Club Hub application.
+- Use one server-side model call for text generation, with a server-held API key and no shell or containers. Redo is a separate user-requested call.
+- Student chooses a local showcase milestone, retaining later deployment for separate-device use. This supersedes online access as a requirement for the initial demo; no hosting provider selected.
+- Proposed deployment effort is a planning estimate of 1–2 working days plus any external account/access delays, to weigh against the early-December showcase.
+- Section 2 proposes private runtime storage, authenticated photo access, session-owned temporary CSVs deleted after import or one-hour expiry, and transactional attendance imports. These details await review.
+- Keep current_step at 4 until the design document is finished, per student direction. Stop after Section 2 for review.
