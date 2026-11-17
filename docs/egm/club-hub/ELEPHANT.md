@@ -3,10 +3,10 @@
 feature: club-hub
 design_doc_path: docs/designs/club-hub.md
 date_opened: 2026-11-15
-current_step: 4
+current_step: 5
 last_update: 2026-11-16
 human_review_gate: pending
-next_step: Student review of Section 4 Parts 2 and 3. Do not draft Part 4 yet.
+next_step: Student review of Goldfish round 1 findings; do not apply fixes or run another round yet.
 
 ## Context loaded
 
@@ -83,3 +83,16 @@ next_step: Student review of Section 4 Parts 2 and 3. Do not draft Part 4 yet.
 - Student requested Parts 2 and 3 together. Draft names event/checklist/task/schema/UI functions and tests, and Toolkit/draft/versioning/UI functions and tests. Maps numbered examples 1–4 and event deletion from 6 to Part 2, AI failures from 7 to Part 3; attendance/photo mappings deferred to optional Part 4.
 - Implementation choices proposed: simple native month grid, optimistic event/draft version checks, HTTPX for one bounded model call, Playwright for focused browser smoke checks. No application code, tests, or real Toolkit request executed during this design turn.
 - Stop for review before Part 4. current_step remains 4.
+
+## Goldfish handoff (2026-11-16)
+
+- Parts 2–3 approved with edits: demo seeding plan added, browser tests/package manifests moved to last/optional, required Python HTTP tests retained.
+- Added short Part 4 outline only, explicitly if time allows. No optional feature implemented.
+- Added scripts/seed_demo.py safety plan: only empty or script-owned synthetic-account database; refuse unrecognized/real accounts and preserve existing data. Demo databases prohibit ordinary signup.
+- current_step set to 5 at student request. Run Goldfish once, persist raw reports and present findings before applying any fixes. Human review gate remains pending.
+
+## Goldfish round 1 result (2026-11-16)
+
+- One fresh-context comprehension, critic, and readiness review completed. Full reports and exact prompts persisted in the sibling Goldfish artifacts.
+- A understood the intended core workflow; B returned 14 findings; C returned NOT-READY with 7 questions. Repeated gaps include Toolkit prerequisite order, required HTTP test dependencies, event mutation versions, completed-item deadline behavior, and optional-feature readiness.
+- No findings fixed; no second round. current_step remains 5 as requested. Human review gate stays pending and readiness is not-yet.
