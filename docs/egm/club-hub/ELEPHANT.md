@@ -4,9 +4,9 @@ feature: club-hub
 design_doc_path: docs/designs/club-hub.md
 date_opened: 2026-11-15
 current_step: 5
-last_update: 2026-11-16
+last_update: 2026-11-17
 human_review_gate: pending
-next_step: Student review of Goldfish round 1 findings; do not apply fixes or run another round yet.
+next_step: Student review of Goldfish round 1 revisions. Do not implement or run another Goldfish round.
 
 ## Context loaded
 
@@ -96,3 +96,10 @@ next_step: Student review of Goldfish round 1 findings; do not apply fixes or ru
 - One fresh-context comprehension, critic, and readiness review completed. Full reports and exact prompts persisted in the sibling Goldfish artifacts.
 - A understood the intended core workflow; B returned 14 findings; C returned NOT-READY with 7 questions. Repeated gaps include Toolkit prerequisite order, required HTTP test dependencies, event mutation versions, completed-item deadline behavior, and optional-feature readiness.
 - No findings fixed; no second round. current_step remains 5 as requested. Human review gate stays pending and readiness is not-yet.
+
+## Goldfish round 1 response (2026-11-17)
+
+- User authorized fixes and supplied Toolkit probe/fallback, current-date deadline, draft confirmation, stale-draft limitation, and must-ship-only scope decisions. Applied to design and aligned spec.
+- Remaining findings resolved with minimal design choices: numbered atomic identity-marked migrations; required Part 1 pytest/HTTPX; versioned idempotent completion; explicit bounds/status precedence/manual draft semantics; 409 recovery panel; environment-only demo credentials with insert-only reruns; showcase notes plan.
+- GOLDFISH.md records each finding's disposition. Raw reports unchanged. No second Goldfish round, no application code, no tests executed beyond document checks, and no live Toolkit call.
+- current_step remains 5. Revisions await student review; Part 4 blocked until expanded/reviewed. Human review gate remains pending and review readiness is not-yet, not silently promoted by must-ship scope approval.

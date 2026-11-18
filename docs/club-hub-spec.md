@@ -67,13 +67,13 @@ Plain code computes these suggested deadlines from the event date:
 
 Track completion of the flyer, post, and individual stories. An overdue unfinished item shows the requested Late: post now flag. Completion removes its overdue flag.
 
-Dates are guidance, not enforced posting times. Date changes update suggested deadlines for unfinished work and preserve completed work. There is no approval, notification, or rescheduling workflow; the board coordinates changes by phone. AI never calculates or changes deadlines.
+Dates are guidance, not enforced posting times. Every suggested deadline is always computed from the current event date, including for completed items. Date changes preserve completion timestamps and never reopen completed work; historical suggested dates are not retained. There is no approval, notification, or rescheduling workflow; the board coordinates changes by phone. AI never calculates or changes deadlines.
 
 ## AI drafts
 
-Generate uses the event details to draft an Instagram caption, flyer notes, and, optionally, an agenda outline. Each draft supports Accept, Edit, and Redo independently. Redo accepts an optional instruction or note. Accepted or edited content is saved with the event.
+Generate uses the event details to draft an Instagram caption, flyer notes, and, optionally, an agenda outline. Each draft supports Accept, Edit, and Redo independently. Redo accepts an optional instruction or note. Generate and Redo require confirmation before replacing any accepted or edited draft; confirmation applies to the versions shown, and stale versions require a fresh review. Successful replacement becomes a proposed draft; failure preserves prior text. Manual draft text can be created without generating first. Accepted or edited content is saved with the event.
 
-Use one server-side U-M GPT Toolkit call with Luna for captions and flyer notes (and the optional agenda draft), with the key in the server environment variable `UMGPT_TOOLKIT_API_KEY`. A missing key or failed call shows a plain Generate error, preserves existing content, and leaves the rest of the app working. Treat model output as untrusted text: escape it for display and allow it to fill only the requested draft fields. AI never posts, marks marketing work complete, or sets dates. The board reviews and uses the drafts manually.
+Use one server-side U-M GPT Toolkit call preferring Luna (or another listed cheap model verified and recorded by the standalone Toolkit check) for captions and flyer notes (and the optional agenda draft), with the key in the server environment variable `UMGPT_TOOLKIT_API_KEY`. A missing key or failed call shows a plain Generate error, preserves existing content, and leaves the rest of the app working. Treat model output as untrusted text: escape it for display and allow it to fill only the requested draft fields. AI never posts, marks marketing work complete, or sets dates. The board reviews and uses the drafts manually.
 
 ## Attendance
 
@@ -111,11 +111,11 @@ Failed generation or uploads preserve existing saved information and entered for
 
 ## Limitations
 
-No password reset and no login rate limiting in this version.
+No password reset and no login rate limiting in this version. Drafts are not regenerated when event details change; their text/state stays as saved, and marketing reviews it manually. No automatic stale-draft badge is included.
 
 Credit tracking is out of scope: no event points, weighted credits, category credit totals, or requirement tracking. Attendance records and counts remain in scope.
 
-The showcase runs on one laptop. Online deployment for separate-device access is future work. With roughly two weeks remaining, the required showcase scope is login with join code and roles, event form and calendar, readiness and My Tasks, computed dates, and Generate with Accept/Edit/Redo. Attendance CSV import and tracker are included if time allows; the photo gallery is cut first. Deferred feature requirements apply when those features are built.
+The showcase runs on one laptop. Online deployment for separate-device access is future work. With roughly two weeks remaining, the required showcase scope is login with join code and roles, event form and calendar, readiness and My Tasks, computed dates, and Generate with Accept/Edit/Redo. Attendance CSV import and tracker are included if time allows; the photo gallery is cut first. Design approval covers the must-ship scope only. Part 4 attendance/photos remain blocked until their detailed design is expanded and reviewed. Deferred feature requirements apply when those features are built.
 
 ## Boundaries and next step
 
@@ -123,4 +123,4 @@ Out of scope: public pages, member accounts, money handling, email sending, noti
 
 The whole-platform technical design must inspect the reusable accounts, sessions, and backend, define the implementation and validation plan, and record the accepted limitations above. That design is reviewed through Goldfish before implementation; approval of the historical hackathon design does not satisfy this step.
 
-For the course showcase in the first week of December, prepare five notes: the problem, the build, AI use, decisions, and limitations.
+For the course showcase in the first week of December, prepare `docs/showcase-notes.md` with five notes: the problem, the build, AI use, decisions, and limitations.

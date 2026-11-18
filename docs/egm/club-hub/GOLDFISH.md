@@ -184,3 +184,28 @@ No fixes applied. User requested one round only and findings before any fixes.
 - **human_review_gate:** pending
 
 No design, spec, or implementation changes made in response to these findings. Specific replacements and user rulings are deferred until the findings are reviewed. No second round run.
+
+### Round 1 disposition update: 2026-11-17
+
+User authorized design/spec fixes with explicit decisions. Original reports, prompts, review hash, and NOT-READY verdict remain unchanged. No second round run; these edits are awaiting student review, not a fresh Goldfish pass. Header human_review_gate remains pending; no automatic transition.
+
+| Finding | Disposition in revised design |
+| --- | --- |
+| B1 / A,C Toolkit ordering/failure | Standalone scripts/check_toolkit.py depends only on settings/HTTPX; failed check continues non-AI work. User permits verified listed cheap fallback, explicitly recorded. |
+| B2 migrations | Identity marker plus contiguous versions 1–4; pre-write inspection; individual execute statements in one immediate transaction, no executescript; reject legacy/unknown/future/partial schemas without writes; rollback tests. |
+| B3 / A,C HTTP testing setup | Part 1 required HTTPX and pytest test extra, command and optional-browser exclusion specified. |
+| B4 / A,C Complete/version semantics | Expected version for Complete/delete; stale returns 409; matching-version repeat Complete preserves timestamps and version. |
+| B5 conflict recovery | In-memory side-by-side 409 panel, latest record fetched without discarding edits, selected-field reapplication, explicit discard/navigation boundary. |
+| B6 / A,C dates | User chose dates always recomputed from current event date, including completed items; timestamps/completion retained. Spec aligned. |
+| B7 / C draft overwrite | User chose explicit version-bound confirmation before replacing accepted/edited drafts; cancel/no confirmation makes no model call. |
+| B8 stale saved drafts | User accepts no automatic regeneration; limitation explicitly states saved text/state remain and no stale badge. |
+| B9 / A state precedence | Completion wins task status; readiness remains separately visible. Optional-only content does not change Empty. |
+| B10 manual draft creation | Edit absent draft uses expected version 0, inserts version 1 edited; Accept absent returns 404. |
+| B11 / A bounded input/output | Concrete field/context/note/calendar limits; 30-second total deadline and streamed 128-KiB response cap; no unbounded buffering. |
+| B12 / C seed credentials/safety | CLUB_DEMO_PASSWORD required before writes; seed ownership is not proof all later content is fake; reruns insert missing fixtures and preserve edits/passwords, refuse account/collision mismatches. |
+| B13 / A,C optional scope | User approves must-ship scope only; all Part 4 implementation blocked until expansion and review. Missing optional decisions enumerated, not prematurely designed. |
+| B14 / A showcase notes | docs/showcase-notes.md added to implementation file plan, five sections, implementer drafts/student reviews, final verification against built features. |
+
+- **readiness:** not-yet (revisions await user review; no rerun requested)
+- **human_review_gate:** pending
+- **scope:** required showcase only; optional browser tests last; optional Part 4 blocked.
