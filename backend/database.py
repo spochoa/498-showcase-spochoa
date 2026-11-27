@@ -146,7 +146,16 @@ def migrate_demo_seed(db, _join_code):
 
 
 EXPECTED_COLUMNS[4] = {"demo_seed": {"singleton", "owner"}}
-MIGRATIONS = {1: migrate_base, 2: migrate_events, 3: migrate_drafts, 4: migrate_demo_seed}
+def migrate_event_food(db, _join_code):
+    db.execute("ALTER TABLE club_events ADD COLUMN food_id TEXT REFERENCES users(id) ON DELETE SET NULL")
+    db.execute("ALTER TABLE club_events ADD COLUMN food_na INTEGER NOT NULL DEFAULT 0 "
+               "CHECK (food_na IN (0, 1) AND (food_na = 0 OR food_id IS NULL))")
+
+
+EXPECTED_COLUMNS[5] = {"club_events": EXPECTED_COLUMNS[2]["club_events"] | {"food_id", "food_na"}}
+MIGRATIONS = {
+    1: migrate_base, 2: migrate_events, 3: migrate_drafts, 4: migrate_demo_seed, 5: migrate_event_food,
+}
 
 
 def inspect_schema_identity(db):

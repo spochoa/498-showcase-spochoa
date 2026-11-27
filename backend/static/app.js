@@ -184,6 +184,7 @@ const eventFields = {
   description: ["Description (3–5 sentences)", "textarea"],
   director_id: ["Director in charge", "account"],
   marketing_id: ["Marketing member", "account"],
+  food_id: ["Food", "food"],
   attendance_url: ["Attendance Google Form link", "url"],
   speaker: ["Speaker", "text"],
   speaker_na: ["Speaker not applicable", "checkbox"],
@@ -300,9 +301,10 @@ function eventControl(key, [label, type], event, accounts) {
   const wrapper = node("label", label);
   const attrs = {name: key};
   let control;
-  if (type === "account") {
+  if (type === "account" || type === "food") {
     control = node("select", undefined, attrs);
     control.append(node("option", "Unassigned", {value: ""}));
+    if (type === "food") control.append(node("option", "No food", {value: "no-food"}));
     for (const account of accounts) control.append(node("option", account.display_name, {value: account.id}));
   } else if (type === "textarea") {
     control = node("textarea", undefined, {...attrs, rows: "3"});
@@ -311,6 +313,7 @@ function eventControl(key, [label, type], event, accounts) {
   }
   if (type === "checkbox") control.checked = Boolean(event?.[key]);
   else control.value = key === "flyer_links" ? (event?.[key] || []).join("\n") : event?.[key] || "";
+  if (type === "food" && event?.food_na) control.value = "no-food";
   if (key === "name" || key === "event_date") control.required = true;
   wrapper.append(control);
   return wrapper;
@@ -319,6 +322,8 @@ function eventControl(key, [label, type], event, accounts) {
 function formEventData(form, data) {
   for (const key of ["director_id", "marketing_id", "event_time"]) data[key] ||= null;
   for (const key of ["speaker_na", "agenda_na"]) data[key] = form.elements[key].checked;
+  data.food_na = data.food_id === "no-food";
+  data.food_id = data.food_na ? null : data.food_id || null;
   data.flyer_links = data.flyer_links.split("\n").map(link => link.trim()).filter(Boolean);
   return data;
 }
@@ -351,9 +356,14 @@ async function renderEventForm(event, request = ++screenRequest) {
 }
 
 function changedFields(fields, baseline) {
-  return Object.fromEntries(Object.entries(fields).filter(
+  const changes = Object.fromEntries(Object.entries(fields).filter(
     ([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline[key]),
   ));
+  if ("food_id" in changes || "food_na" in changes) {
+    changes.food_id = fields.food_id;
+    changes.food_na = fields.food_na;
+  }
+  return changes;
 }
 
 async function saveEvent(event, data, baseline) {
@@ -384,7 +394,9 @@ function discardLocalConflict(latest, render) {
 }
 
 function applySelectedConflictFields(latest, local, selected, save) {
-  return save(latest, Object.fromEntries(selected.map(control => [control.value, local[control.value]])));
+  const choices = Object.fromEntries(selected.map(control => [control.value, local[control.value]]));
+  if ("food_id" in choices) choices.food_na = local.food_na;
+  return save(latest, choices);
 }
 
 async function showEditConflict(local, load, save, discard, labels) {
@@ -396,12 +408,14 @@ async function showEditConflict(local, load, save, discard, labels) {
     node("p", "Select the values you want to reapply. The other fields keep their latest values."));
   const controls = [];
   for (const [key, value] of Object.entries(local)) {
-    if (JSON.stringify(value) === JSON.stringify(latest[key])) continue;
+    if (key === "food_na") continue;
+    const isFood = key === "food_id";
+    if (JSON.stringify(value) === JSON.stringify(latest[key]) && (!isFood || local.food_na === latest.food_na)) continue;
     const control = node("input", undefined, {type: "checkbox", value: key});
     const label = node("label", labels[key][0]);
     const compare = node("div", undefined, {class: "comparison"});
-    compare.append(node("p", `Your value: ${JSON.stringify(value)}`),
-      node("p", `Latest value: ${JSON.stringify(latest[key])}`));
+    compare.append(node("p", `Your value: ${JSON.stringify(isFood && local.food_na ? "No food" : value)}`),
+      node("p", `Latest value: ${JSON.stringify(isFood && latest.food_na ? "No food" : latest[key])}`));
     label.prepend(control);
     panel.append(label, compare);
     controls.push(control);

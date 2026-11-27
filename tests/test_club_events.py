@@ -21,7 +21,7 @@ def create(client, **values):
 def details(account):
     return dict(director_id=account, marketing_id=account, event_time="18:00",
                 event_type="Social", location="Room 3", description="Bring a game.",
-                attendance_url="https://example.test/form", speaker_na=True, agenda_na=True)
+                attendance_url="https://example.test/form", speaker_na=True, agenda_na=True, food_na=True)
 
 
 def patch(client, event, **values):
@@ -136,3 +136,14 @@ def test_calendar_pagination(board):
     assert page["events"][0]["id"] == first["id"]
     assert client.get(f"{url}&offset={page['next_offset']}").json()["events"][0]["id"] == second["id"]
     assert client.get("/api/events?start=2020-01-01&end=2026-11-01").status_code == 400
+
+
+def test_food_readiness_requires_an_assignment_or_no_food(board):
+    client, account = board
+    event = create(client, **{**details(account), "food_na": False})
+    assert event["missing_fields"] == ["Food"]
+    assert patch(client, event, food_id="missing").status_code == 400
+    assert patch(client, event, food_id=account, food_na=True).status_code == 400
+    assigned = patch(client, event, food_id=account).json()
+    assert assigned["missing_fields"] == []
+    assert patch(client, assigned, food_id=None, food_na=True).json()["missing_fields"] == []

@@ -33,6 +33,7 @@ The event form includes:
 | Location or Zoom link | One is required |
 | Event description | Required, with guidance to write 3–5 sentences |
 | Attendance Google Form link | Required; available for inclusion in flyer/sign-in materials |
+| Food | Assign a board member or choose No food |
 | Guest speaker | Details or an explicit Not applicable choice required |
 | Event agenda | Link or an explicit Not applicable choice required |
 | Assigned marketing member | Required for readiness; incomplete events may remain unassigned |

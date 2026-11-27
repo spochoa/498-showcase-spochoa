@@ -16,16 +16,16 @@ TEXT_LIMITS = {
     "name": 200, "event_type": 100, "location": 1000, "description": 4000,
     "speaker": 4000, "attendance_url": 2048, "agenda_url": 2048,
 }
-ACCOUNTS = ("director_id", "marketing_id")
-FLAGS = ("speaker_na", "agenda_na")
+ACCOUNTS = ("director_id", "marketing_id", "food_id")
+FLAGS = ("speaker_na", "agenda_na", "food_na")
 FIELDS = (*TEXT_LIMITS, *ACCOUNTS, *FLAGS, "event_date", "event_time", "flyer_links")
 READINESS = (
     ("director_id", "Director in charge"), ("event_time", "Time"),
     ("event_type", "Event type"), ("location", "Location or Zoom link"),
     ("description", "Description"), ("attendance_url", "Attendance Google Form link"),
-    ("speaker", "Speaker"), ("agenda_url", "Agenda link"), ("marketing_id", "Marketing member"),
+    ("speaker", "Speaker"), ("agenda_url", "Agenda link"), ("marketing_id", "Marketing member"), ("food_id", "Food"),
 )
-NA_FIELDS = {"speaker": "speaker_na", "agenda_url": "agenda_na"}
+NA_FIELDS = {"speaker": "speaker_na", "agenda_url": "agenda_na", "food_id": "food_na"}
 
 
 def parse_date(value):
@@ -87,7 +87,7 @@ def validate_event_payload(payload, db, existing=None):
             raise HTTPException(400, "Choose an existing board account.")
     for field, flag in NA_FIELDS.items():
         if type(data[flag]) is not bool or (data[flag] and data[field]):
-            raise HTTPException(400, "Choose details or Not applicable for speaker and agenda.")
+            raise HTTPException(400, "Choose either an assignment or No food, and either details or Not applicable for speaker and agenda.")
     for field in ("attendance_url", "agenda_url"):
         if data[field]:
             validate_url(data[field])

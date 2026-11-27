@@ -143,6 +143,8 @@ Add `club_events`: UUID `id`, nonblank `name`, ISO local `event_date`, nullable 
 
 Add `event_checklist`, keyed by `(event_id, item)`, with cascading event deletion, item restricted to flyer, Instagram post, story before, or story day, and nullable completion timestamp. Four entries are created atomically with each event. Marketing completion is derived from flyer and post timestamps, independent of readiness; no duplicate Complete flag is stored. Checklist writes also increment the event version. Dates/readiness remain computed, not duplicated in tables. Index event date and marketing assignment.
 
+Migration 5 adds the food assignment (an account foreign key cleared on removal) and explicit No food flag. They are mutually exclusive and satisfy one readiness requirement.
+
 Implement `database.migrate_events()` as migration 2 within the Part 1 `migrate_club_schema()` mechanism, recording its version only after successful statements. Fresh databases and existing Part 1 databases arrive at the same schema. Roll back failures. This migration framework also runs the Part 3 draft migration below; legacy platform rejection remains before any write.
 
 #### `backend/club_events.py` (new)

@@ -74,7 +74,7 @@ def seed_demo_events_and_drafts(db, today, stamp):
         db.execute(
             "UPDATE club_events SET director_id = ?, marketing_id = ?, event_time = '18:00', event_type = 'Social', "
             "description = ?, attendance_url = 'https://example.test/attendance', location = ?, "
-            "speaker_na = 1, agenda_na = 1 WHERE id = ?",
+            "speaker_na = 1, agenda_na = 1, food_na = 1 WHERE id = ?",
             (CORE_ID, MARKETING_ID, f"Join the board for {name.lower()}. Bring a friend. Ask Morgan about setup.",
              "" if state == "waiting" else "Room 204", event_id),
         )

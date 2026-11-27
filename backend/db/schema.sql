@@ -31,6 +31,8 @@ CREATE TABLE club_events (
     event_time TEXT,
     director_id TEXT REFERENCES users(id) ON DELETE SET NULL,
     marketing_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    food_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    food_na INTEGER NOT NULL DEFAULT 0 CHECK (food_na IN (0, 1) AND (food_na = 0 OR food_id IS NULL)),
     event_type TEXT NOT NULL DEFAULT '',
     location TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',

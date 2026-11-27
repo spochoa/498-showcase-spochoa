@@ -50,8 +50,8 @@ def remove_account(id: str, request: Request):
             raise HTTPException(409, "Keep at least one core board account.")
         db.execute(
             "UPDATE club_events SET version = version + 1, updated_at = ? "
-            "WHERE director_id = ? OR marketing_id = ?",
-            (utc_timestamp(), id, id),
+            "WHERE director_id = ? OR marketing_id = ? OR food_id = ?",
+            (utc_timestamp(), id, id, id),
         )
         db.execute("DELETE FROM users WHERE id = ?", (id,))
     return Response(status_code=204)
