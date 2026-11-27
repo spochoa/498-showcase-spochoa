@@ -3,16 +3,22 @@ requires = ["setuptools==80.9.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "personal-assistant-platform"
+name = "club-hub"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "argon2-cffi==25.1.0",
     "fastapi==0.121.3",
-    "openai-codex==0.163.0",
+    "httpx==0.28.1",
     "uvicorn==0.38.0",
-    "croniter==6.0.0",
 ]
 
 [tool.setuptools.packages.find]
 include = ["backend*"]
+
+[project.optional-dependencies]
+test = ["pytest==8.4.2"]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not browser'"
+markers = ["browser: optional browser checks"]

@@ -20,7 +20,7 @@ from backend.settings import Settings
 
 
 router = APIRouter(prefix="/api/auth")
-COOKIE_NAME = "personal_assistant_session"
+COOKIE_NAME = "club_hub_session"
 PASSWORD_HASHER = PasswordHasher()
 DUMMY_PASSWORD_HASH = PASSWORD_HASHER.hash("invalid-login-timing-value")
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -53,7 +53,7 @@ def _parse_session_cookie(value: str | None, settings: Settings) -> str | None:
             settings.session_secret.encode("utf-8"), raw_session_id, hashlib.sha256
         ).digest()
     )
-    if not hmac.compare_digest(supplied_signature, expected):
+    if not supplied_signature.isascii() or not hmac.compare_digest(supplied_signature, expected):
         return None
     return session_id
 
@@ -95,31 +95,78 @@ def _clear_session_cookie(response: Response, settings: Settings) -> None:
     response.headers["Cache-Control"] = "no-store"
 
 
-def session_user(request: Request) -> dict[str, str] | None:
+def session_user(request: Request, db=None) -> dict[str, str] | None:
     settings = _settings(request)
     session_id = _parse_session_cookie(request.cookies.get(COOKIE_NAME), settings)
     if session_id is None:
         return None
-    with transaction(settings.database_path) as db:
-        row = db.execute(
-            "SELECT users.id, users.email, sessions.expires_at "
-            "FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id = ?",
-            (session_id,),
-        ).fetchone()
-        if row is None:
-            return None
-        if row["expires_at"] <= time.time():
-            db.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
-            return None
-        return {"id": row["id"], "email": row["email"]}
+    if db is None:
+        with transaction(settings.database_path, immediate=False) as connection:
+            return session_user(request, connection)
+    row = db.execute(
+        "SELECT users.id, users.email, users.display_name, users.role, sessions.expires_at "
+        "FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id = ?",
+        (session_id,),
+    ).fetchone()
+    return public_user(row) if row and row["expires_at"] > time.time() else None
 
 
-def require_user(request: Request) -> dict[str, str]:
-    user = session_user(request)
+def public_user(row):
+    return {key: row[key] for key in ("id", "email", "display_name", "role")}
+
+
+POLICIES = {
+    ("POST", "/api/auth/signup"): "public",
+    ("POST", "/api/auth/login"): "public",
+    ("POST", "/api/auth/logout"): "public",
+    ("GET", "/api/session"): "board",
+    ("GET", "/api/accounts"): "board",
+    ("PUT", "/api/club/join-code"): "core",
+    ("POST", "/api/accounts/{id}/promote"): "core",
+    ("DELETE", "/api/accounts/{id}"): "core",
+}
+
+
+def authorize_request(request: Request, db=None):
+    route = request.scope.get("route")
+    path = getattr(route, "path", request.url.path)
+    if not path.startswith("/api/"):
+        return
+    policy = POLICIES.get((request.method, path))
+    if policy is None:
+        raise HTTPException(403, "Route access is denied.")
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        require_same_origin(request)
+    if policy == "public":
+        return
+    user = session_user(request, db)
     if user is None:
         request.state.clear_session_cookie = True
-        raise HTTPException(status_code=401, detail="Sign in required.")
-    return user
+        raise HTTPException(401, "Sign in required.")
+    if policy == "core" and user["role"] != "core":
+        raise HTTPException(403, "Core board access required.")
+    request.state.user = user
+
+
+def authorize_dependency(request: Request):
+    authorize_request(request)
+
+
+def require_user(request: Request):
+    return request.state.user
+
+
+def normalize_join_code(value):
+    if not isinstance(value, str) or not 8 <= len(value) <= 128:
+        raise HTTPException(400, "Join codes must contain 8–128 characters.")
+    return value
+
+
+def verify_secret(digest, value):
+    try:
+        return PASSWORD_HASHER.verify(digest, value)
+    except (VerificationError, InvalidHashError):
+        return False
 
 
 async def json_object(request: Request) -> dict:
@@ -176,27 +223,36 @@ def _new_session(db, user_id: str, settings: Settings) -> tuple[str, float]:
 
 @router.post("/signup", status_code=201)
 async def signup(request: Request, response: Response):
-    require_same_origin(request)
     settings = _settings(request)
-    email, password = _normalize_credentials(await json_object(request), settings)
+    payload = await json_object(request)
+    if set(payload) - {"email", "password", "display_name", "join_code"}:
+        raise HTTPException(400, "Unexpected sign-up fields.")
+    email, password = _normalize_credentials(payload, settings)
+    name = payload.get("display_name")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 200:
+        raise HTTPException(400, "Enter a display name of 1–200 characters.")
+    join_code = normalize_join_code(payload.get("join_code"))
     user_id = str(uuid.uuid4())
     password_hash = PASSWORD_HASHER.hash(password)
     try:
         with transaction(settings.database_path) as db:
+            join_code_hash = db.execute("SELECT join_code_hash FROM club_settings").fetchone()[0]
+            if not verify_secret(join_code_hash, join_code):
+                raise HTTPException(403, "Join code is incorrect.")
+            role = "eboard" if db.execute("SELECT 1 FROM users LIMIT 1").fetchone() else "core"
             db.execute(
-                "INSERT INTO users(id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
-                (user_id, email, password_hash, utc_timestamp()),
+                "INSERT INTO users VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, email, password_hash, utc_timestamp(), name.strip(), role),
             )
             session_id, expires_at = _new_session(db, user_id, settings)
     except sqlite3.IntegrityError as exc:
-        raise HTTPException(status_code=409, detail="Account already exists.") from exc
+        raise HTTPException(409, "Account already exists.") from exc
     _set_session_cookie(response, session_id, settings, expires_at)
-    return {"user": {"id": user_id, "email": email}}
+    return {"user": {"id": user_id, "email": email, "display_name": name.strip(), "role": role}}
 
 
 @router.post("/login")
 async def login(request: Request, response: Response):
-    require_same_origin(request)
     settings = _settings(request)
     payload = await json_object(request)
     email = payload.get("email")
@@ -217,7 +273,7 @@ async def login(request: Request, response: Response):
         password = "invalid-login-password"
     with transaction(settings.database_path) as db:
         row = db.execute(
-            "SELECT id, email, password_hash FROM users WHERE email = ?", (email,)
+            "SELECT id, email, display_name, role, password_hash FROM users WHERE email = ?", (email,)
         ).fetchone()
         password_hash = row["password_hash"] if row else DUMMY_PASSWORD_HASH
         try:
@@ -227,14 +283,13 @@ async def login(request: Request, response: Response):
         if row is None or not valid:
             raise HTTPException(status_code=401, detail="Invalid email or password.")
         session_id, expires_at = _new_session(db, row["id"], settings)
-        user = {"id": row["id"], "email": row["email"]}
+        user = public_user(row)
     _set_session_cookie(response, session_id, settings, expires_at)
     return {"user": user}
 
 
 @router.post("/logout", status_code=204)
 async def logout(request: Request, response: Response):
-    require_same_origin(request)
     settings = _settings(request)
     session_id = _parse_session_cookie(request.cookies.get(COOKIE_NAME), settings)
     if session_id is not None:
@@ -245,9 +300,4 @@ async def logout(request: Request, response: Response):
 
 
 async def get_session(request: Request, response: Response):
-    user = session_user(request)
-    if user is None:
-        _clear_session_cookie(response, _settings(request))
-        response.status_code = 401
-        return {"error": "Sign in required."}
-    return {"user": user}
+    return {"user": require_user(request)}

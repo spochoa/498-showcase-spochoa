@@ -16,7 +16,48 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 | --- | --- | --- |
 | scripts/check_toolkit.py | Standalone Toolkit verification | done |
 | tests/test_check_toolkit.py | HTTP transport and import isolation | done |
-| backend/settings.py | Toolkit-only configuration loader | in-progress |
+| backend/settings.py | Settings and isolated Toolkit configuration | done |
+
+| README.md | Club Hub foundation | done |
+| agent/Dockerfile | Removed historical agent code or tests | done |
+| agent/codex_process.py | Removed historical agent code or tests | done |
+| agent/workspace_helper.py | Removed historical agent code or tests | done |
+| backend/activity.py | Removed historical agent code or tests | done |
+| backend/agents.py | Removed historical agent code or tests | done |
+| backend/auth.py | Club Hub foundation | done |
+| backend/chat.py | Removed historical agent code or tests | done |
+| backend/codex.py | Removed historical agent code or tests | done |
+| backend/containers.py | Removed historical agent code or tests | done |
+| backend/database.py | Club Hub foundation | done |
+| backend/db/schema.sql | Club Hub foundation | done |
+| backend/errors.py | Removed historical agent code or tests | done |
+| backend/events.py | Removed historical agent code or tests | done |
+| backend/idle.py | Removed historical agent code or tests | done |
+| backend/jobs.py | Removed historical agent code or tests | done |
+| backend/main.py | Club Hub foundation | done |
+| backend/mcp.py | Removed historical agent code or tests | done |
+| backend/ownership.py | Removed historical agent code or tests | done |
+| backend/scheduler.py | Removed historical agent code or tests | done |
+| backend/static/app.js | Club Hub foundation | done |
+| backend/static/index.html | Club Hub foundation | done |
+| backend/static/styles.css | Club Hub foundation | done |
+| backend/turns.py | Removed historical agent code or tests | done |
+| backend/workspace.py | Removed historical agent code or tests | done |
+| pyproject.toml | Club Hub foundation | done |
+| tests/chat_ui.cjs | Removed historical agent code or tests | done |
+| tests/test_chat_downloads.py | Removed historical agent code or tests | done |
+| tests/test_chat_ui.py | Removed historical agent code or tests | done |
+| tests/test_codex_process.py | Removed historical agent code or tests | done |
+| tests/test_events.py | Removed historical agent code or tests | done |
+| tests/test_idle.py | Removed historical agent code or tests | done |
+| tests/test_jobs.py | Removed historical agent code or tests | done |
+| tests/test_turns.py | Removed historical agent code or tests | done |
+| tests/test_workspace.py | Removed historical agent code or tests | done |
+| backend/accounts.py | Club Hub foundation | done |
+| tests/test_auth.py | Club Hub foundation | done |
+| tests/test_database.py | Club Hub foundation | done |
+| tests/test_permissions.py | Club Hub foundation | done |
+| tests/test_startup.py | Club Hub foundation | done |
 
 ## Drift
 
@@ -24,3 +65,5 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 
 - Step 1: `.venv/bin/python -m pytest -q tests/test_check_toolkit.py` — 3 passed.
 - Live check: `.venv/bin/python -m scripts.check_toolkit` reached `https://api.toolkit.umgpt.umich.edu/v1`. The `GET /models` listing worked, but `POST /responses` with the historical Luna candidate returned HTTP 401 and the listed low-cost fallback failed. A bounded supplemental `POST /chat/completions` check returned 401 for listed `gpt-4o-mini`, `gpt-4.1-mini`, and `gpt-4.1-nano`. Low-cost choices came from https://its.umich.edu/computing/ai/pricing. No generation endpoint/model pair verified. Leave runtime model unset and proceed under the approved fallback. Probe requests used synthetic event text. Browser check is inapplicable to the probe.
+
+- Step 2: `.venv/bin/python -m pytest tests/ -m "not browser" -q` — 24 passed. Local Chrome screen check created a core account with the join code, inspected Accounts, logged out and signed in again.
