@@ -39,7 +39,6 @@ async def probe_text_call(client, model):
     payload = await read_json(client, "POST", "responses", json={
         "model": model,
         "input": 'For a fictional club board game night on December 3, return only a JSON object with one string field called caption.',
-        "max_output_tokens": 512,
     })
     text = "".join(
         part["text"]
@@ -51,7 +50,7 @@ async def probe_text_call(client, model):
         raise ValueError("Toolkit response failed validation")
 
 
-async def main(settings=None, transport=None, verified_cheap_models=("gpt-5.6-luna", "gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1-nano")):
+async def main(settings=None, transport=None, verified_cheap_models=()):
     settings = settings or ToolkitSettings.from_env()
     base_url = settings.base_url or CANDIDATE_URL
     model = settings.model or CANDIDATE_MODEL
@@ -71,6 +70,9 @@ async def main(settings=None, transport=None, verified_cheap_models=("gpt-5.6-lu
         except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError) as error:
             if isinstance(error, httpx.HTTPStatusError):
                 print(f"Toolkit text probe returned HTTP {error.response.status_code}.")
+            if not verified_cheap_models:
+                print("Toolkit check failed.")
+                return 1
             try:
                 available = await list_available_models(client)
             except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):

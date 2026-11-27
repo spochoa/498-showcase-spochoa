@@ -92,3 +92,5 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 - Step 5: `.venv/bin/python -m pytest -q` — 89 passed. The standalone seed command initialized a disposable database and printed synthetic addresses. Chrome signed in as Riley, checked all three task states, opened the waiting item guidance, and inspected the sample draft. The CLI requires an explicit database path to keep demo setup separate.
 
 - Step 6: `.venv/bin/python -m pytest tests/ -m "not browser" -q` — 89 passed. Rehearsed the five notes in Chrome on the local seeded application. Board game night moved from waiting to ready and then marketing Complete. The Portfolio workshop draft stayed saved after Generate showed the configured unavailable error and Retry. `git diff --check` passed.
+
+- Toolkit follow-up: sent one live `POST https://api.toolkit.umgpt.umich.edu/v1/responses` with the environment bearer key and only `model: gpt-6-luna` and synthetic `input`. Result: **HTTP 401 Unauthorized**. No additional model was tried. Runtime configuration and the draft adapter were unchanged. Added mocked HTTP coverage for the exact standalone probe request.
