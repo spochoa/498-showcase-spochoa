@@ -7,14 +7,15 @@ from urllib.parse import urlsplit
 import httpx
 
 from backend.settings import ToolkitSettings
+from backend.toolkit_request import responses_request
 
 CANDIDATE_URL = "https://api.toolkit.umgpt.umich.edu/v1"
 CANDIDATE_MODEL = "gpt-6-luna"
 
 
-async def read_json(client, method, path, **kwargs):
+async def read_json(client, method, url, **kwargs):
     async with asyncio.timeout(30):
-        async with client.stream(method, path, **kwargs) as response:
+        async with client.stream(method, url, **kwargs) as response:
             response.raise_for_status()
             if response.headers.get("content-encoding", "identity") != "identity":
                 raise ValueError("Unsupported content encoding")
@@ -36,10 +37,11 @@ def select_cheap_model(available, verified_cheap_models):
 
 
 async def probe_text_call(client, model):
-    payload = await read_json(client, "POST", "responses", json={
-        "model": model,
-        "input": 'For a fictional club board game night on December 3, return only a JSON object with one string field called caption.',
-    })
+    prompt = (
+        "For a fictional club board game night on December 3, return only a JSON "
+        "object with one string field called caption."
+    )
+    payload = await read_json(client, **responses_request(model, prompt))
     text = "".join(
         part["text"]
         for item in payload["output"] if item.get("type") == "message"

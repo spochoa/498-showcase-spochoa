@@ -4,6 +4,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from backend.toolkit_request import responses_request
+
 
 DRAFT_LIMIT = 8000
 DRAFT_KINDS = ("caption", "flyer_notes", "agenda")
@@ -75,11 +77,12 @@ async def request_draft_text(settings, event, kinds, note="", *, transport=None)
     prompt = build_draft_prompt(event, kinds, note)
     try:
         async with asyncio.timeout(30):
-            async with httpx.AsyncClient(timeout=30, transport=transport) as client:
+            async with httpx.AsyncClient(
+                base_url=settings.base_url.rstrip("/") + "/", timeout=30, transport=transport,
+            ) as client:
                 async with client.stream(
-                    "POST", settings.base_url.rstrip("/") + "/responses",
+                    **responses_request(settings.model, prompt),
                     headers={"Authorization": f"Bearer {settings.api_key}", "Accept-Encoding": "identity"},
-                    json={"model": settings.model, "input": prompt, "max_output_tokens": 8000},
                 ) as response:
                     response.raise_for_status()
                     if response.headers.get("content-encoding", "identity").lower() != "identity":

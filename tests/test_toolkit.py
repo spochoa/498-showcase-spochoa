@@ -104,3 +104,22 @@ def test_context_and_note_bounds():
         build_draft_prompt(EVENT, ("caption",), "x" * 1001)
     with pytest.raises(ToolkitDraftError, match="Shorten"):
         build_draft_prompt({**EVENT, "description": "x" * 20001}, ("caption",))
+
+
+def test_probe_and_runtime_send_the_same_request_shape():
+    from scripts.check_toolkit import main as probe
+
+    requests = []
+
+    def reply(request):
+        requests.append((request.method, request.url, request.headers["authorization"], json.loads(request.content)))
+        return httpx.Response(200, json=envelope('{"caption":"Game night!"}'))
+
+    assert asyncio.run(probe(SETTINGS, httpx.MockTransport(reply))) == 0
+    assert call(reply) == {"caption": "Game night!"}
+    probe_request, runtime_request = requests
+    assert probe_request[:3] == runtime_request[:3]
+    for _, _, _, body in requests:
+        assert set(body) == {"model", "input"}
+        assert body["model"] == SETTINGS.model
+        assert isinstance(body["input"], str) and body["input"]
