@@ -1,6 +1,6 @@
 # Club Hub specification
 
-Status: product specification from the board workflow discussion, November 15, 2026. Implementation has not started. The next step is the whole-platform Elephant design and Goldfish review.
+Status: product specification from the November 15, 2026 board workflow discussion. The [Club Hub design](designs/club-hub.md) includes the Goldfish revisions and awaits student review. Implementation has not started.
 
 ## Problem and scope
 
@@ -51,7 +51,7 @@ Assigning a marketing member immediately puts the event in that person's My Task
 - Events with all required information show Ready to make and sort ahead of tasks waiting on information.
 - Readiness is derived from current event details. Filling missing fields automatically clears the waiting badge; removing required information makes it return.
 - The Complete button means marketing has finished the flyer and posted it on Instagram. It does not mean merely that the director finished entering information.
-- Completed work is visibly distinct from pending work. Instagram stories remain separately trackable because the Complete definition does not promise that both stories have already been posted.
+- Completed work shows Complete even when event details are missing. Missing fields remain visible, and the calendar still shows information completeness independently. My Tasks sorts Ready to make first, Waiting on info second, and Complete last. Instagram stories remain separately trackable.
 - There are no handoff notifications. Marketing uses the page for visibility and coordinates with directors directly.
 
 ## Checklist dates
