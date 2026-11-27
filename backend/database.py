@@ -117,7 +117,26 @@ EXPECTED_COLUMNS[2] = {
     """.split()),
     "event_checklist": {"event_id", "item", "completed_at"},
 }
-MIGRATIONS = {1: migrate_base, 2: migrate_events}
+DRAFT_SCHEMA = """CREATE TABLE event_drafts (
+    event_id TEXT NOT NULL REFERENCES club_events(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('caption', 'flyer_notes', 'agenda')),
+    text TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 8000),
+    state TEXT NOT NULL CHECK (state IN ('proposed', 'accepted', 'edited')),
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (event_id, kind)
+);
+"""
+
+
+def migrate_drafts(db, _join_code):
+    execute_migration(db, DRAFT_SCHEMA)
+
+
+EXPECTED_COLUMNS[3] = {
+    "event_drafts": {"event_id", "kind", "text", "state", "version", "updated_at"},
+}
+MIGRATIONS = {1: migrate_base, 2: migrate_events, 3: migrate_drafts}
 
 
 def inspect_schema_identity(db):

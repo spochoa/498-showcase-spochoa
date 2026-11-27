@@ -52,3 +52,13 @@ CREATE TABLE event_checklist (
 );
 CREATE INDEX club_events_date_idx ON club_events(event_date, id);
 CREATE INDEX club_events_marketing_idx ON club_events(marketing_id, event_date, id);
+
+CREATE TABLE event_drafts (
+    event_id TEXT NOT NULL REFERENCES club_events(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('caption', 'flyer_notes', 'agenda')),
+    text TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 8000),
+    state TEXT NOT NULL CHECK (state IN ('proposed', 'accepted', 'edited')),
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (event_id, kind)
+);

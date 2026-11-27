@@ -180,14 +180,16 @@ const checklistLabels = {
 };
 let month;
 let formDirty = false;
+let draftDirty = false;
 
 window.addEventListener("beforeunload", event => {
-  if (formDirty) event.preventDefault();
+  if (formDirty || draftDirty) event.preventDefault();
 });
 
 function leaveForm(action) {
-  if (formDirty && !confirm("Leave this page and discard unsaved changes?")) return;
+  if ((formDirty || draftDirty) && !confirm("Leave this page and discard unsaved changes?")) return;
   formDirty = false;
+  draftDirty = false;
   return action();
 }
 
@@ -311,11 +313,22 @@ async function renderEventForm(event) {
   for (const [key, labels] of Object.entries(eventFields)) fields.append(eventControl(key, labels, event, accounts));
   form.append(fields, node("button", "Save event", {type: "submit"}));
   form.addEventListener("input", () => { formDirty = true; });
-  bindForm(form, () => saveEvent(event, formEventData(form)));
+  bindForm(form, () => {
+    if (draftDirty && !confirm("Save event details and discard unsaved draft edits?")) return;
+    draftDirty = false;
+    return saveEvent(event, formEventData(form));
+  });
   app.replaceChildren(node("h1", event ? event.name : "New event"), form);
   if (!event) return;
   app.append(renderReadiness(event), renderChecklist(event));
   if (user.role === "core") app.append(button("Delete event", () => leaveForm(() => submitEventDeletion(event))));
+  const drafts = node("section", undefined, {class: "drafts card"});
+  app.append(drafts);
+  try {
+    renderDrafts(drafts, event, (await apiRequest(draftPath(event))).drafts);
+  } catch (error) {
+    showError(error, drafts);
+  }
 }
 
 async function saveEvent(event, data) {
@@ -327,7 +340,8 @@ async function saveEvent(event, data) {
     await renderEventForm(saved);
   } catch (error) {
     if (error.code !== "stale_version") throw error;
-    await showEditConflict(data, () => loadConflictLatest(event.id), saveEvent, renderEventForm, eventFields);
+    await showEditConflict(data, () => loadConflictLatest(event.id), saveEvent,
+      latest => discardLocalConflict(latest, renderEventForm), eventFields);
   }
 }
 
@@ -344,7 +358,7 @@ function applySelectedConflictFields(latest, local, selected, save) {
   return save(latest, Object.fromEntries(selected.map(control => [control.value, local[control.value]])));
 }
 
-async function showEditConflict(local, load, save, render, labels) {
+async function showEditConflict(local, load, save, discard, labels) {
   const latest = await load();
   const panel = node("section", undefined, {class: "card conflict"});
   panel.append(node("h2", "Review the latest version"),
@@ -363,7 +377,7 @@ async function showEditConflict(local, load, save, render, labels) {
   }
   panel.append(button("Save selected changes", () =>
     applySelectedConflictFields(latest, local, controls.filter(control => control.checked), save)),
-  " ", button("Discard local changes", () => discardLocalConflict(latest, render)));
+  " ", button("Discard local changes", () => discard(latest)));
   app.querySelector(".conflict")?.remove();
   app.prepend(panel);
   panel.scrollIntoView();
@@ -406,6 +420,161 @@ async function renderMyTasks() {
     if (event.missing_fields.length) section.append(node("p", `Missing: ${event.missing_fields.join(", ")}`));
     section.append(renderChecklist(event, false));
     app.append(section);
+  }
+}
+
+
+const draftLabels = {caption: "Instagram caption", flyer_notes: "Flyer notes", agenda: "Agenda outline"};
+
+function draftPath(event, suffix = "") {
+  return `/api/events/${event.id}/drafts${suffix}`;
+}
+
+function confirmDraftReplacement(drafts, kinds) {
+  const protectedKinds = kinds.filter(kind => ["accepted", "edited"].includes(drafts[kind]?.state));
+  if (!protectedKinds.length) return {proceed: true, confirm_replace: false};
+  const names = protectedKinds.map(kind => draftLabels[kind]).join(", ");
+  const proceed = confirm(`Replace the saved drafts for ${names}?`);
+  return {proceed, confirm_replace: proceed};
+}
+
+function renderDrafts(region, event, drafts) {
+  const status = node("div", undefined, {role: "status"});
+  const agenda = node("input", undefined, {type: "checkbox"});
+  const include = node("label", "Include an agenda outline");
+  include.prepend(agenda);
+  const generate = button("Generate", () => submitGenerate(region, event, drafts, agenda.checked));
+  region.replaceChildren(node("h2", "Drafts"), node("p",
+    "Event edits leave saved drafts as they are. Review the text against the current event details."),
+  include, generate, status);
+  for (const [kind, title] of Object.entries(draftLabels)) {
+    const draft = drafts[kind];
+    const card = node("article", undefined, {class: "card"});
+    card.append(node("h3", title));
+    if (draft) {
+      card.append(node("p", draft.state), node("p", draft.text, {class: "draft-text"}));
+    } else {
+      card.append(node("p", "No draft yet."));
+    }
+    const actions = node("div", undefined, {class: "actions"});
+    if (draft?.state === "proposed") {
+      actions.append(button("Accept", () => submitAcceptDraft(region, event, drafts, kind)));
+    }
+    actions.append(button(draft ? "Edit" : "Write draft", () => beginEditDraft(region, event, drafts, kind, card)));
+    if (draft) {
+      const note = node("input", undefined, {type: "text", maxlength: "1000", "aria-label": `Revision note for ${title}`});
+      const noteLabel = node("label", "Optional revision note");
+      noteLabel.append(note);
+      actions.append(noteLabel, button("Redo", () => submitRedoDraft(region, event, drafts, kind, note.value)));
+    }
+    card.append(actions);
+    region.append(card);
+  }
+}
+
+async function runDraftAction(region, event, action, retry) {
+  if (region.dataset.busy) return;
+  const status = region.querySelector("[role=status]");
+  status.replaceChildren();
+  region.dataset.busy = "true";
+  const controls = [...region.querySelectorAll("button,input,textarea")].filter(control => !control.disabled);
+  controls.forEach(control => { control.disabled = true; });
+  try {
+    const {drafts} = await action();
+    draftDirty = false;
+    renderDrafts(region, event, drafts);
+  } catch (error) {
+    if (error.status === 409) {
+      status.append(node("p", error.message, {class: "error"}));
+      status.append(button("Load latest drafts", async () => {
+        if (draftDirty && !confirm("Discard unsaved draft edits?")) return;
+        draftDirty = false;
+        renderDrafts(region, event, (await apiRequest(draftPath(event))).drafts);
+      }));
+    } else {
+      status.append(node("p", error.message, {class: "error"}));
+      if (retry) status.append(button("Retry", retry));
+    }
+  } finally {
+    delete region.dataset.busy;
+    controls.forEach(control => { control.disabled = false; });
+  }
+}
+
+function allowDraftAction() {
+  return !draftDirty || confirm("Continue and discard unsaved draft edits if this action succeeds?");
+}
+
+function submitGeneration(region, event, drafts, kinds, suffix, fields, retry) {
+  if (!allowDraftAction()) return;
+  const confirmation = confirmDraftReplacement(drafts, kinds);
+  if (!confirmation.proceed) return;
+  const expected_versions = Object.fromEntries(kinds.map(kind => [kind, drafts[kind]?.version ?? 0]));
+  return runDraftAction(region, event, () => apiRequest(draftPath(event, suffix), "POST", {
+    ...fields, expected_versions, confirm_replace: confirmation.confirm_replace,
+  }), retry);
+}
+
+function submitGenerate(region, event, drafts, include_agenda) {
+  const kinds = include_agenda ? Object.keys(draftLabels) : ["caption", "flyer_notes"];
+  return submitGeneration(region, event, drafts, kinds, "/generate", {include_agenda},
+    () => submitGenerate(region, event, drafts, include_agenda));
+}
+
+function submitRedoDraft(region, event, drafts, kind, note) {
+  return submitGeneration(region, event, drafts, [kind], `/${kind}/redo`, {note},
+    () => submitRedoDraft(region, event, drafts, kind, note));
+}
+
+function submitAcceptDraft(region, event, drafts, kind) {
+  if (!allowDraftAction()) return;
+  return runDraftAction(region, event, () => apiRequest(draftPath(event, `/${kind}/accept`), "POST",
+    {expected_version: drafts[kind].version}));
+}
+
+function beginEditDraft(region, event, drafts, kind, card) {
+  if (draftDirty && !confirm("Discard the current unsaved draft edits?")) return;
+  region.querySelector(".draft-editor")?.remove();
+  const form = node("form", undefined, {class: "draft-editor"});
+  const label = node("label", `Edit ${draftLabels[kind]}`);
+  const input = node("textarea", undefined, {name: "text", rows: "6", required: "", maxlength: "8000"});
+  input.value = drafts[kind]?.text ?? "";
+  input.addEventListener("input", () => { draftDirty = true; });
+  label.append(input);
+  form.append(label, node("button", "Save draft", {type: "submit"}), " ",
+    button("Cancel", () => { draftDirty = false; form.remove(); }));
+  bindForm(form, data => submitEditDraft(region, event, kind, drafts[kind], data));
+  card.append(form);
+  input.focus();
+}
+
+async function submitEditDraft(region, event, kind, draft, data) {
+  try {
+    const result = await apiRequest(draftPath(event, `/${kind}`), "PUT", {
+      ...data, expected_version: draft?.version ?? 0,
+    });
+    draftDirty = false;
+    app.querySelector(".conflict")?.remove();
+    renderDrafts(region, event, result.drafts);
+  } catch (error) {
+    if (error.code !== "stale_version") throw error;
+    const reloadDrafts = async () => (await apiRequest(draftPath(event))).drafts;
+    const clearConflict = () => {
+      draftDirty = false;
+      app.querySelector(".conflict")?.remove();
+    };
+    await showEditConflict(data, async () => {
+      const drafts = await reloadDrafts();
+      return {text: "", ...drafts[kind], drafts};
+    }, (latest, selected) => Object.hasOwn(selected, "text")
+      ? submitEditDraft(region, event, kind, latest.drafts[kind], selected)
+      : clearAndRender(latest),
+    clearAndRender, {text: [draftLabels[kind]]});
+
+    function clearAndRender(latest) {
+      clearConflict();
+      renderDrafts(region, event, latest.drafts);
+    }
   }
 }
 

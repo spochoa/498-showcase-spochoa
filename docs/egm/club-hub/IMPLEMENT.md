@@ -64,8 +64,14 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 | tests/test_checklists.py | Deadline edge cases | done |
 | tests/test_club_events.py | Event HTTP and version checks | done |
 | tests/test_tasks.py | Assignment and status checks | done |
+| backend/toolkit.py | Bounded request adapter and strict response validation | done |
+| backend/drafts.py | Versioned Generate, Accept, Edit, and Redo routes | done |
+| tests/test_toolkit.py | HTTP transport, limits, and response safety tests | done |
+| tests/test_drafts.py | Draft HTTP workflow and concurrent update tests | done |
 
 ## Drift
+
+- The live Toolkit probe could list models but could not confirm a generation contract. The approved fallback leaves runtime unconfigured. The tested Responses adapter is conditional on a matching successful probe before activation.
 
 ## Verification
 
@@ -75,3 +81,5 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 - Step 2: `.venv/bin/python -m pytest tests/ -m "not browser" -q` — 24 passed. Local Chrome screen check created a core account with the join code, inspected Accounts, logged out and signed in again.
 
 - Step 3: `.venv/bin/python -m pytest -q` — 56 passed. `node --check backend/static/app.js` passed. Chrome local check created an assigned incomplete event, verified the calculated flyer date, completed the flyer/post, and found the event through My Tasks and the month calendar.
+
+- Step 4: `.venv/bin/python -m pytest -q` — 82 passed. Concurrent HTTP mutation cases use a worker thread to keep the test client out of its own event loop. Chrome checked manual editing, canceled/confirmed replacement, the real missing-model error and Retry, plus Generate/Accept/Edit/Redo and literal HTML rendering with synthetic replies. Live generation remains unverified.

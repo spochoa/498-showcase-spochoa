@@ -132,6 +132,11 @@ POLICIES = {
     ("POST", "/api/events/{id}/complete"): "board",
     ("DELETE", "/api/events/{id}"): "core",
     ("GET", "/api/my-tasks"): "board",
+    ("GET", "/api/events/{id}/drafts"): "board",
+    ("POST", "/api/events/{id}/drafts/generate"): "board",
+    ("POST", "/api/events/{id}/drafts/{kind}/redo"): "board",
+    ("POST", "/api/events/{id}/drafts/{kind}/accept"): "board",
+    ("PUT", "/api/events/{id}/drafts/{kind}"): "board",
 }
 
 

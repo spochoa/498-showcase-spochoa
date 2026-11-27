@@ -98,3 +98,16 @@ def test_failed_event_migration_rolls_back(tmp_path, monkeypatch):
         database.initialize_database(path)
     with database.transaction(path) as db:
         assert database.inspect_schema_identity(db) == 1
+
+
+def test_draft_migration_and_reopen(tmp_path, monkeypatch):
+    path = tmp_path / "club.sqlite"
+    migrations = database.MIGRATIONS
+    monkeypatch.setattr(database, "MIGRATIONS", {key: fn for key, fn in migrations.items() if key < 3})
+    database.initialize_database(path, JOIN_CODE)
+    monkeypatch.setattr(database, "MIGRATIONS", migrations)
+    database.initialize_database(path)
+    database.initialize_database(path)
+    with database.transaction(path) as db:
+        assert db.execute("SELECT version FROM schema_version WHERE version = 3").fetchone()
+        assert db.execute("SELECT COUNT(*) FROM event_drafts").fetchone()[0] == 0
