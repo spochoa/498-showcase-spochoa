@@ -3,6 +3,15 @@
 const app = document.querySelector("#app");
 const navigation = document.querySelector("#navigation");
 let user;
+let screenRequest = 0;
+
+function showScreen(request, ...content) {
+  if (request !== screenRequest) return false;
+  app.replaceChildren(...content);
+  formDirty = false;
+  draftDirty = false;
+  return true;
+}
 
 function node(tag, text, attrs = {}) {
   const element = document.createElement(tag);
@@ -16,7 +25,7 @@ function button(label, action) {
   element.addEventListener("click", async () => {
     element.disabled = true;
     try { await action(); }
-    catch (error) { showError(error); }
+    catch (error) { if (element.isConnected) showError(error); }
     finally { element.disabled = false; }
   });
   return element;
@@ -59,14 +68,17 @@ async function loadSession() {
 function bindForm(form, submit) {
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    const control = form.querySelector("[type=submit]");
+    if (form.dataset.saving) return;
+    const controls = [...form.elements].filter(control => !control.disabled);
     const password = form.querySelector("[name=password]");
     const data = Object.fromEntries(new FormData(form));
-    control.disabled = true;
+    form.dataset.saving = "true";
+    controls.forEach(control => { control.disabled = true; });
     try { await submit(data); }
     catch (error) { showError(error, form); }
     finally {
-      control.disabled = false;
+      delete form.dataset.saving;
+      controls.forEach(control => { control.disabled = false; });
       if (password) password.value = "";
     }
   });
@@ -83,6 +95,7 @@ async function submitLogin(data) {
 }
 
 async function submitLogout() {
+  ++screenRequest;
   await apiRequest("/api/auth/logout", "POST");
   user = null;
   await renderApp();
@@ -98,33 +111,37 @@ function renderAuth(signup = false) {
   form.append(node("button", title, {type: "submit"}), " ",
     button(signup ? "Back to sign in" : "Create account", () => renderAuth(!signup)));
   bindForm(form, signup ? submitSignup : submitLogin);
-  app.replaceChildren(form);
+  showScreen(++screenRequest, form);
 }
 
 async function submitJoinCodeChange(data) {
+  const request = screenRequest;
   await apiRequest("/api/club/join-code", "PUT", data);
-  await renderAccountSettings("Join code changed.");
+  if (request === screenRequest) await renderAccountSettings("Join code changed.");
 }
 
 async function submitPromotion(id) {
+  const request = screenRequest;
   await apiRequest(`/api/accounts/${id}/promote`, "POST");
-  await renderAccountSettings("Account promoted.");
+  if (request === screenRequest) await renderAccountSettings("Account promoted.");
 }
 
 async function submitAccountRemoval(id) {
+  const request = screenRequest;
   if (!confirm("Remove this account and revoke its sessions?")) return;
   await apiRequest(`/api/accounts/${id}`, "DELETE");
   if (id === user.id) {
     user = null;
     await renderApp();
-  } else {
+  } else if (request === screenRequest) {
     await renderAccountSettings("Account removed.");
   }
 }
 
 async function renderAccountSettings(message) {
+  const request = ++screenRequest;
   const {accounts} = await apiRequest("/api/accounts");
-  app.replaceChildren(node("h1", "Accounts"));
+  if (!showScreen(request, node("h1", "Accounts"))) return;
   if (message) app.append(node("p", message, {role: "status"}));
   if (user.role === "core") {
     const form = node("form");
@@ -188,8 +205,6 @@ window.addEventListener("beforeunload", event => {
 
 function leaveForm(action) {
   if ((formDirty || draftDirty) && !confirm("Leave this page and discard unsaved changes?")) return;
-  formDirty = false;
-  draftDirty = false;
   return action();
 }
 
@@ -212,8 +227,10 @@ async function loadCalendarMonth(first) {
 }
 
 async function renderCalendar() {
+  const request = ++screenRequest;
   if (!month) {
     const window = await apiRequest("/api/events?start=2000-01-01&end=2000-01-01");
+    if (request !== screenRequest) return;
     month = new Date(window.club_today + "T12:00:00");
   }
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -239,11 +256,12 @@ async function renderCalendar() {
     }
     grid.append(cell);
   }
-  app.replaceChildren(node("h1", "Calendar"), heading, grid);
+  showScreen(request, node("h1", "Calendar"), heading, grid);
 }
 
 async function openEvent(id) {
-  return renderEventForm(await apiRequest(`/api/events/${id}`));
+  const request = ++screenRequest;
+  return renderEventForm(await apiRequest(`/api/events/${id}`), request);
 }
 
 function renderReadiness(event) {
@@ -298,48 +316,52 @@ function eventControl(key, [label, type], event, accounts) {
   return wrapper;
 }
 
-function formEventData(form) {
-  const data = Object.fromEntries(new FormData(form));
+function formEventData(form, data) {
   for (const key of ["director_id", "marketing_id", "event_time"]) data[key] ||= null;
   for (const key of ["speaker_na", "agenda_na"]) data[key] = form.elements[key].checked;
   data.flyer_links = data.flyer_links.split("\n").map(link => link.trim()).filter(Boolean);
   return data;
 }
 
-async function renderEventForm(event) {
+async function renderEventForm(event, request = ++screenRequest) {
+  if (request !== screenRequest) return;
   const {accounts} = await apiRequest("/api/accounts");
   const form = node("form");
   const fields = node("div", undefined, {class: "event-fields"});
   for (const [key, labels] of Object.entries(eventFields)) fields.append(eventControl(key, labels, event, accounts));
   form.append(fields, node("button", "Save event", {type: "submit"}));
   form.addEventListener("input", () => { formDirty = true; });
-  bindForm(form, () => {
+  bindForm(form, data => {
     if (draftDirty && !confirm("Save event details and discard unsaved draft edits?")) return;
-    draftDirty = false;
-    return saveEvent(event, formEventData(form));
+    return saveEvent(event, formEventData(form, data));
   });
-  app.replaceChildren(node("h1", event ? event.name : "New event"), form);
+  if (!showScreen(request, node("h1", event ? event.name : "New event"), form)) return;
   if (!event) return;
   app.append(renderReadiness(event), renderChecklist(event));
   if (user.role === "core") app.append(button("Delete event", () => leaveForm(() => submitEventDeletion(event))));
   const drafts = node("section", undefined, {class: "drafts card"});
   app.append(drafts);
   try {
-    renderDrafts(drafts, event, (await apiRequest(draftPath(event))).drafts);
+    const reply = await apiRequest(draftPath(event));
+    if (request === screenRequest) renderDrafts(drafts, event, reply.drafts);
   } catch (error) {
     showError(error, drafts);
   }
 }
 
 async function saveEvent(event, data) {
+  const request = screenRequest;
   try {
     const saved = event
       ? await apiRequest(`/api/events/${event.id}`, "PATCH", {...data, expected_version: event.version})
       : await apiRequest("/api/events", "POST", data);
-    formDirty = false;
-    await renderEventForm(saved);
+    if (request === screenRequest) {
+      formDirty = false;
+      await renderEventForm(saved, request);
+    }
   } catch (error) {
     if (error.code !== "stale_version") throw error;
+    if (request !== screenRequest) return;
     await showEditConflict(data, () => loadConflictLatest(event.id), saveEvent,
       latest => discardLocalConflict(latest, renderEventForm), eventFields);
   }
@@ -350,7 +372,6 @@ async function loadConflictLatest(id) {
 }
 
 function discardLocalConflict(latest, render) {
-  formDirty = false;
   return render(latest);
 }
 
@@ -359,7 +380,9 @@ function applySelectedConflictFields(latest, local, selected, save) {
 }
 
 async function showEditConflict(local, load, save, discard, labels) {
+  const request = screenRequest;
   const latest = await load();
+  if (request !== screenRequest) return;
   const panel = node("section", undefined, {class: "card conflict"});
   panel.append(node("h2", "Review the latest version"),
     node("p", "Select the values you want to reapply. The other fields keep their latest values."));
@@ -384,33 +407,38 @@ async function showEditConflict(local, load, save, discard, labels) {
 }
 
 async function eventAction(event, suffix, method, data = {}) {
+  const request = screenRequest;
   try {
     return await apiRequest(`/api/events/${event.id}${suffix}`, method,
       {...data, expected_version: event.version});
   } catch (error) {
     if (error.code !== "stale_version") throw error;
-    await openEvent(event.id);
+    if (request === screenRequest) await openEvent(event.id);
     throw new Error("This event changed. Review the latest details and try again.");
   }
 }
 
 async function submitChecklistItem(event, item, completed) {
-  await renderEventForm(await eventAction(event, `/checklist/${item}`, "PUT", {completed}));
+  const request = screenRequest;
+  await renderEventForm(await eventAction(event, `/checklist/${item}`, "PUT", {completed}), request);
 }
 
 async function submitMarketingComplete(event) {
-  await renderEventForm(await eventAction(event, "/complete", "POST"));
+  const request = screenRequest;
+  await renderEventForm(await eventAction(event, "/complete", "POST"), request);
 }
 
 async function submitEventDeletion(event) {
   if (!confirm("Delete this event?")) return;
+  const request = screenRequest;
   await eventAction(event, "", "DELETE");
-  await renderCalendar();
+  if (request === screenRequest) await renderCalendar();
 }
 
 async function renderMyTasks() {
+  const request = ++screenRequest;
   const {tasks} = await apiRequest("/api/my-tasks");
-  app.replaceChildren(node("h1", "My Tasks"));
+  if (!showScreen(request, node("h1", "My Tasks"))) return;
   if (!tasks.length) app.append(node("p", "You have no assigned events."));
   for (const event of tasks) {
     const section = node("article", undefined, {class: "card"});
@@ -481,6 +509,7 @@ async function runDraftAction(region, event, action, retry) {
   controls.forEach(control => { control.disabled = true; });
   try {
     const {drafts} = await action();
+    if (!region.isConnected) return;
     draftDirty = false;
     renderDrafts(region, event, drafts);
   } catch (error) {
@@ -488,8 +517,10 @@ async function runDraftAction(region, event, action, retry) {
       status.append(node("p", error.message, {class: "error"}));
       status.append(button("Load latest drafts", async () => {
         if (draftDirty && !confirm("Discard unsaved draft edits?")) return;
+        const reply = await apiRequest(draftPath(event));
+        if (!region.isConnected) return;
         draftDirty = false;
-        renderDrafts(region, event, (await apiRequest(draftPath(event))).drafts);
+        renderDrafts(region, event, reply.drafts);
       }));
     } else {
       status.append(node("p", error.message, {class: "error"}));
@@ -553,11 +584,13 @@ async function submitEditDraft(region, event, kind, draft, data) {
     const result = await apiRequest(draftPath(event, `/${kind}`), "PUT", {
       ...data, expected_version: draft?.version ?? 0,
     });
+    if (!region.isConnected) return;
     draftDirty = false;
     app.querySelector(".conflict")?.remove();
     renderDrafts(region, event, result.drafts);
   } catch (error) {
     if (error.code !== "stale_version") throw error;
+    if (!region.isConnected) return;
     const reloadDrafts = async () => (await apiRequest(draftPath(event))).drafts;
     const clearConflict = () => {
       draftDirty = false;
