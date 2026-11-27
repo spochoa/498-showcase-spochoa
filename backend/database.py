@@ -153,8 +153,17 @@ def migrate_event_food(db, _join_code):
 
 
 EXPECTED_COLUMNS[5] = {"club_events": EXPECTED_COLUMNS[2]["club_events"] | {"food_id", "food_na"}}
+def migrate_event_cancellation(db, _join_code):
+    db.execute("ALTER TABLE club_events ADD COLUMN cancelled_at TEXT")
+    db.execute("ALTER TABLE club_events ADD COLUMN cancellation_reason TEXT NOT NULL DEFAULT ''")
+
+
+EXPECTED_COLUMNS[6] = {
+    "club_events": EXPECTED_COLUMNS[5]["club_events"] | {"cancelled_at", "cancellation_reason"},
+}
 MIGRATIONS = {
     1: migrate_base, 2: migrate_events, 3: migrate_drafts, 4: migrate_demo_seed, 5: migrate_event_food,
+    6: migrate_event_cancellation,
 }
 
 

@@ -29,6 +29,6 @@ unset CLUB_DEMO_PASSWORD
 python -m uvicorn backend.main:app
 ```
 
-Sign in as `morgan@example.test` (core board) or `riley@example.test` (e-board) using the password entered when seeding first succeeded. Use Riley's My Tasks to see waiting, ready, and completed examples. The sample events span the current week and may appear in two calendar months. Reruns preserve saved changes and existing passwords. Create real board accounts only in a separate Club Hub database.
+Sign in as `morgan@example.test` (core board) or `riley@example.test` (e-board) using the password entered when seeding first succeeded. Use Riley's My Tasks to see waiting, ready, and completed examples. Fresh fixtures appear in the current month and include a cancelled event and an All set event. Reruns preserve saved changes and existing passwords. Create real board accounts only in a separate Club Hub database.
 
 See the [five showcase notes](docs/showcase-notes.md) for the demo walkthrough and current limitations.

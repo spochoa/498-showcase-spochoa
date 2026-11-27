@@ -1,6 +1,7 @@
 """Add synthetic fixtures to a separate database for the Club Hub showcase."""
 
 import os
+from calendar import monthrange
 from datetime import timedelta
 from uuid import NAMESPACE_URL, uuid5
 
@@ -51,33 +52,41 @@ def seed_demo_accounts(db, password, stamp):
 
 def seed_demo_events_and_drafts(db, today, stamp):
     fixtures = (
-        ("empty", "Open study hour", 0),
-        ("waiting", "Board game night", 1),
-        ("ready", "Portfolio workshop", 3),
-        ("complete", "Winter social", 5),
+        ("empty", "Open study hour", 0, "Study"),
+        ("waiting", "Board game night", 1, "Game night"),
+        ("ready", "Portfolio workshop", 3, "Workshop"),
+        ("marketing", "Spring Mixer", 2, "Mixer"),
+        ("complete", "Winter social", 5, "Social"),
+        ("cancelled", "Guest speaker meetup", 4, "Speaker"),
     )
-    for state, name, days in fixtures:
+    last_day = today.replace(day=monthrange(today.year, today.month)[1])
+    for state, name, days, event_type in fixtures:
         event_id = fixture_id(state)
         if db.execute("SELECT 1 FROM club_events WHERE id = ?", (event_id,)).fetchone():
             continue
-        event_date = (today + timedelta(days=days)).isoformat()
+        event_date = min(today + timedelta(days=days), last_day).isoformat()
         db.execute(
             "INSERT INTO club_events (id, name, event_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
             (event_id, name, event_date, stamp, stamp),
         )
         db.executemany("INSERT INTO event_checklist(event_id, item, completed_at) VALUES (?, ?, ?)", [
-            (event_id, item, stamp if state == "complete" and item in {"flyer", "instagram_post"} else None)
+            (event_id, item, stamp if (state == "complete" and item in {"flyer", "instagram_post"}) or (state == "marketing" and item == "flyer") else None)
             for item in OFFSETS
         ])
         if state == "empty":
             continue
         db.execute(
-            "UPDATE club_events SET director_id = ?, marketing_id = ?, event_time = '18:00', event_type = 'Social', "
+            "UPDATE club_events SET director_id = ?, marketing_id = ?, event_time = '18:00', event_type = ?, "
             "description = ?, attendance_url = 'https://example.test/attendance', location = ?, "
             "speaker_na = 1, agenda_na = 1, food_na = 1 WHERE id = ?",
-            (CORE_ID, MARKETING_ID, f"Join the board for {name.lower()}. Bring a friend. Ask Morgan about setup.",
+            (CORE_ID, CORE_ID if state == "marketing" else MARKETING_ID, event_type, f"Join the board for {name.lower()}. Bring a friend. Ask Morgan about setup.",
              "" if state == "waiting" else "Room 204", event_id),
         )
+        if state == "cancelled":
+            db.execute(
+                "UPDATE club_events SET cancelled_at = ?, cancellation_reason = ? WHERE id = ?",
+                (stamp, "The speaker is travelling.", event_id),
+            )
         if state in {"ready", "complete"}:
             db.executemany(
                 "INSERT INTO event_drafts(event_id, kind, text, state, updated_at) VALUES (?, ?, ?, ?, ?)",

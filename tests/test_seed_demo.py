@@ -39,6 +39,8 @@ def test_seed_has_each_state_and_sample_drafts(demo):
         login(client, "riley")
         tasks = client.get("/api/my-tasks").json()["tasks"]
         assert [task["task_status"] for task in tasks] == ["Ready to make", "Waiting on info", "Complete"]
+        assert tasks[-1]["all_set"]
+        assert client.get("/api/my-tasks").json()["cancelled"][0]["name"] == "Guest speaker meetup"
         event = client.get(f"/api/events/{seed_demo.fixture_id('empty')}").json()
         assert event["information_status"] == "Empty"
         drafts = client.get(f"/api/events/{tasks[0]['id']}/drafts").json()["drafts"]
@@ -48,7 +50,7 @@ def test_seed_has_each_state_and_sample_drafts(demo):
 def test_seed_rerun_is_idempotent(demo):
     assert seed(demo) == seed(demo) == 0
     with transaction(demo.state.settings.database_path) as db:
-        assert db.execute("SELECT COUNT(*) FROM club_events").fetchone()[0] == 4
+        assert db.execute("SELECT COUNT(*) FROM club_events").fetchone()[0] == 6
         assert db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2
 
 

@@ -42,6 +42,8 @@ CREATE TABLE club_events (
     flyer_links TEXT NOT NULL DEFAULT '[]',
     speaker_na INTEGER NOT NULL DEFAULT 0 CHECK (speaker_na IN (0, 1)),
     agenda_na INTEGER NOT NULL DEFAULT 0 CHECK (agenda_na IN (0, 1)),
+    cancelled_at TEXT,
+    cancellation_reason TEXT NOT NULL DEFAULT '',
     version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL

@@ -165,3 +165,32 @@ def test_all_set_requires_details_food_flyer_and_post_but_not_stories(board):
     assert event["progress"] == {"done": 9, "total": 9}
     assert event["checklist"]["story_day"]["completed_at"] is None
     assert not patch(client, event, food_na=False).json()["all_set"]
+
+
+def test_either_role_can_cancel_and_restore_without_losing_event_work(board):
+    core, _ = board
+    member = TestClient(core.app, headers=ORIGIN)
+    signup(member, "riley")
+    event = complete(core, create(core)).json()
+    url = f"/api/events/{event['id']}"
+    response = member.post(url + "/cancel", json={"expected_version": event["version"], "reason": "Travel"})
+    assert response.status_code == 200
+    cancelled = response.json()
+    assert cancelled["cancelled_at"] and cancelled["cancellation_reason"] == "Travel"
+    assert cancelled["marketing_complete"]
+    assert member.post(url + "/cancel", json={
+        "expected_version": cancelled["version"], "reason": "Ignored",
+    }).json() == cancelled
+    restored = core.post(url + "/restore", json={"expected_version": cancelled["version"]}).json()
+    assert restored["cancelled_at"] is None and restored["cancellation_reason"] == ""
+    assert restored["checklist"] == event["checklist"]
+    assert core.post(url + "/restore", json={"expected_version": restored["version"]}).json() == restored
+
+
+def test_stale_cancel_preserves_latest_event(board):
+    client, _ = board
+    event = create(client)
+    updated = patch(client, event, name="New name").json()
+    url = f"/api/events/{event['id']}"
+    assert client.post(url + "/cancel", json={"expected_version": event["version"]}).status_code == 409
+    assert client.get(url).json() == updated

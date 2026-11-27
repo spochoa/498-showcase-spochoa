@@ -135,6 +135,8 @@ POLICIES = {
     ("PATCH", "/api/events/{id}"): "board",
     ("PUT", "/api/events/{id}/checklist/{item}"): "board",
     ("POST", "/api/events/{id}/complete"): "board",
+    ("POST", "/api/events/{id}/cancel"): "board",
+    ("POST", "/api/events/{id}/restore"): "board",
     ("DELETE", "/api/events/{id}"): "core",
     ("GET", "/api/my-tasks"): "board",
     ("GET", "/api/events/{id}/drafts"): "board",

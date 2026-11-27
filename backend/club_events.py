@@ -286,3 +286,39 @@ async def delete_event(id: str, request: Request):
         require_version(payload["expected_version"], get_event_record(db, id)["version"])
         db.execute("DELETE FROM club_events WHERE id = ?", (id,))
     return Response(status_code=204)
+
+
+def update_cancellation(request, event_id, version, cancelled, reason=""):
+    with transaction(database_path(request)) as db:
+        authorize_request(request, db)
+        event = get_event_record(db, event_id)
+        require_version(version, event["version"])
+        if bool(event["cancelled_at"]) != cancelled:
+            stamp = utc_timestamp()
+            db.execute(
+                "UPDATE club_events SET cancelled_at = ?, cancellation_reason = ?, "
+                "version = version + 1, updated_at = ? WHERE id = ?",
+                (stamp if cancelled else None, reason if cancelled else "", stamp, event_id),
+            )
+        return read_serialized(db, event_id, request)
+
+
+@router.post("/{id}/cancel")
+async def cancel_event(id: str, request: Request):
+    payload = await json_object(request)
+    reason = payload.get("reason", "")
+    if set(payload) - {"expected_version", "reason"} or not isinstance(reason, str) or len(reason) > 1000:
+        raise HTTPException(400, "Enter a cancellation reason of at most 1,000 characters.")
+    try:
+        reason.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise HTTPException(400, "Enter a valid cancellation reason.") from exc
+    return update_cancellation(request, id, payload.get("expected_version"), True, reason.strip())
+
+
+@router.post("/{id}/restore")
+async def restore_event(id: str, request: Request):
+    payload = await json_object(request)
+    if set(payload) != {"expected_version"}:
+        raise HTTPException(400, "Provide an expected event version.")
+    return update_cancellation(request, id, payload["expected_version"], False)

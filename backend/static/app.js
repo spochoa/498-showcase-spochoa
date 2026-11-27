@@ -245,7 +245,7 @@ async function renderMonth(boardView) {
   }
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const {events, lastDay} = await loadCalendarMonth(first);
-  const heading = node("div", undefined, {class: "actions"});
+  const heading = node("div", undefined, {class: "actions month-controls"});
   function shift(delta) {
     month = new Date(first.getFullYear(), first.getMonth() + delta, 1);
     return renderMonth(boardView);
@@ -253,9 +253,10 @@ async function renderMonth(boardView) {
   heading.append(button("Previous month", () => shift(-1)),
     node("h2", first.toLocaleDateString(undefined, {month: "long", year: "numeric"})),
     button("Next month", () => shift(1)), button("New event", () => renderEventForm()));
-  const needsInfo = events.filter(event => event.missing_fields.length).length;
+  const needsInfo = events.filter(event => !event.cancelled_at && event.missing_fields.length).length;
   const summary = node("p", needsInfo ? `${needsInfo} event${needsInfo === 1 ? "" : "s"} need${needsInfo === 1 ? "s" : ""} details this month.`
-    : "Every event this month has the details it needs.");
+    : events.some(event => !event.cancelled_at) ? "Every active event this month has the details it needs."
+      : "Nothing on the active calendar yet. Add an event whenever you’re ready.");
   if (boardView) {
     showScreen(request, node("h1", "Event board"), heading, summary, buildBoard(events));
     return;
@@ -268,13 +269,15 @@ async function renderMonth(boardView) {
     const date = isoLocalDate(new Date(first.getFullYear(), first.getMonth(), day));
     cell.append(node("span", String(day)));
     for (const event of events.filter(record => record.event_date === date)) {
-      const entry = node("div", undefined, {class: "calendar-event"});
-      entry.append(button(eventTitle(event), () => openEvent(event.id)), node("small", event.board_stage), renderProgress(event));
+      const entry = node("div", undefined, {class: event.cancelled_at ? "calendar-event cancelled" : "calendar-event"});
+      entry.append(button(eventTitle(event), () => openEvent(event.id)), node("small", event.cancelled_at ? "Cancelled" : event.board_stage), renderProgress(event));
       cell.append(entry);
     }
     grid.append(cell);
   }
-  showScreen(request, node("h1", "Calendar"), heading, summary, grid);
+  const agenda = node("div", undefined, {class: "mobile-agenda"});
+  for (const event of events) agenda.append(eventCard(event));
+  showScreen(request, node("h1", "Calendar"), heading, summary, grid, agenda);
 }
 
 function eventTitle(event) {
@@ -303,15 +306,17 @@ function gapMessage(event) {
 }
 
 function eventCard(event) {
-  const card = node("article", undefined, {class: "card event-card"});
+  const card = node("article", undefined, {class: event.cancelled_at ? "card event-card cancelled" : "card event-card"});
   card.append(node("small", event.event_date), button(eventTitle(event), () => openEvent(event.id)));
   const gap = gapMessage(event);
-  if (gap) card.append(node("p", gap));
+  if (event.cancelled_at) card.append(node("strong", "Cancelled"));
+  else if (gap) card.append(node("p", gap));
   card.append(renderProgress(event));
   return card;
 }
 
 function buildBoard(events) {
+  const view = node("div");
   const board = node("div", undefined, {class: "event-board"});
   const columns = {
     "Needs info": "No details to chase here.",
@@ -322,16 +327,26 @@ function buildBoard(events) {
   for (const [stage, empty] of Object.entries(columns)) {
     const column = node("section", undefined, {class: "board-column"});
     column.append(node("h2", stage));
-    const matches = events.filter(event => event.board_stage === stage);
+    const matches = events.filter(event => !event.cancelled_at && event.board_stage === stage);
     if (!matches.length) column.append(node("p", empty, {class: "empty-state"}));
     for (const event of matches) column.append(eventCard(event));
     board.append(column);
   }
-  return board;
+  view.append(board);
+  const cancelled = events.filter(event => event.cancelled_at);
+  if (cancelled.length) {
+    const archive = node("section", undefined, {class: "cancelled-board"});
+    archive.append(node("h2", "Cancelled events"));
+    const cards = node("div", undefined, {class: "event-board"});
+    for (const event of cancelled) cards.append(eventCard(event));
+    archive.append(cards);
+    view.append(archive);
+  }
+  return view;
 }
 
 function celebrateAllSet(previous, saved, request) {
-  if (!previous || previous.all_set || !saved.all_set || request !== screenRequest
+  if (!previous || previous.all_set || !saved.all_set || saved.cancelled_at || request !== screenRequest
     || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const burst = node("div", undefined, {class: "confetti", "aria-hidden": "true"});
   for (let index = 0; index < 16; index++) {
@@ -351,10 +366,11 @@ async function openEvent(id) {
 }
 
 function renderReadiness(event) {
-  const section = node("section", undefined, {class: "card"});
-  section.append(node("h2", event.all_set ? "All set 🎉" : event.board_stage), renderProgress(event),
+  const section = node("section", undefined, {class: event.cancelled_at ? "card cancelled" : "card"});
+  section.append(node("h2", event.cancelled_at ? "Cancelled" : event.all_set ? "All set 🎉" : event.board_stage), renderProgress(event),
     node("p", `Event information: ${event.information_status}`));
-  if (event.missing_fields.length) section.append(node("p", gapMessage(event)));
+  if (event.cancelled_at && event.cancellation_reason) section.append(node("p", event.cancellation_reason));
+  if (!event.cancelled_at && event.missing_fields.length) section.append(node("p", gapMessage(event)));
   if (event.missing_fields.length) {
     const list = node("ul");
     for (const label of event.missing_fields) list.append(node("li", label));
@@ -432,7 +448,12 @@ async function renderEventForm(event, request = ++screenRequest) {
   if (!event) return;
   form.before(renderReadiness(event));
   app.append(renderChecklist(event));
-  if (user.role === "core") app.append(button("Delete event", () => leaveForm(() => submitEventDeletion(event))));
+  const actions = node("div", undefined, {class: "actions"});
+  actions.append(event.cancelled_at
+    ? button("Restore event", () => leaveForm(() => submitCancellation(event, false)))
+    : button("Cancel event", () => openCancellationDialog(event)));
+  if (user.role === "core") actions.append(button("Delete event", () => leaveForm(() => submitEventDeletion(event))));
+  app.append(actions);
   const drafts = node("section", undefined, {class: "drafts card"});
   app.append(drafts);
   try {
@@ -550,11 +571,36 @@ async function submitEventDeletion(event) {
   if (request === screenRequest) await renderCalendar();
 }
 
+function openCancellationDialog(event) {
+  const dialog = node("dialog", undefined, {"aria-labelledby": "cancel-heading"});
+  const form = node("form", undefined, {method: "dialog"});
+  const explanation = node("label", "Reason (optional)");
+  explanation.append(node("textarea", undefined, {name: "reason", rows: "3", maxlength: "1000"}));
+  form.append(node("h2", "Cancel this event?", {id: "cancel-heading"}),
+    node("p", "The event stays visible. Marketing will see a reminder to take down the post."),
+    explanation, node("button", "Confirm cancellation", {type: "submit"}), " ",
+    button("Keep event", () => dialog.close()));
+  bindForm(form, data => leaveForm(async () => {
+    await submitCancellation(event, true, data.reason);
+    if (dialog.isConnected) dialog.close();
+  }));
+  dialog.append(form);
+  dialog.addEventListener("close", () => dialog.remove(), {once: true});
+  app.append(dialog);
+  dialog.showModal();
+}
+
+async function submitCancellation(event, cancel, reason = "") {
+  const request = screenRequest;
+  const saved = await eventAction(event, cancel ? "/cancel" : "/restore", "POST", cancel ? {reason} : {});
+  await renderEventForm(saved, request);
+}
+
 async function renderMyTasks() {
   const request = ++screenRequest;
-  const {tasks} = await apiRequest("/api/my-tasks");
+  const {tasks, cancelled} = await apiRequest("/api/my-tasks");
   if (!showScreen(request, node("h1", "My Tasks"))) return;
-  if (!tasks.length) app.append(node("p", "All quiet here. Events will show up when you’re assigned to marketing."));
+  if (!tasks.length && !cancelled.length) app.append(node("p", "All quiet here. Events will show up when you’re assigned to marketing."));
   for (const event of tasks) {
     const section = node("article", undefined, {class: "card"});
     section.append(button(eventTitle(event), () => openEvent(event.id)),
@@ -562,6 +608,17 @@ async function renderMyTasks() {
       node("p", event.director_name || "Director not assigned"));
     if (event.missing_fields.length) section.append(node("p", `Missing: ${event.missing_fields.join(", ")}`));
     section.append(renderProgress(event), renderChecklist(event, false));
+    app.append(section);
+  }
+  if (cancelled.length) {
+    const section = node("section");
+    section.append(node("h2", "Cancelled"));
+    for (const event of cancelled) {
+      const card = eventCard(event);
+      card.append(node("p", "Take down the post if it's already up."));
+      if (event.cancellation_reason) card.append(node("p", event.cancellation_reason));
+      section.append(card);
+    }
     app.append(section);
   }
 }

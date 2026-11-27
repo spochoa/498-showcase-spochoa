@@ -57,3 +57,28 @@ def test_complete_precedes_missing_info(board):
 def test_optional_links_do_not_change_empty_readiness(board):
     client, _ = board
     assert create(client, flyer_links=["https://example.test"])["information_status"] == "Empty"
+
+
+def test_recent_cancellations_have_a_separate_assignee_only_section(board):
+    from datetime import datetime, timedelta, timezone
+    from backend.database import transaction
+
+    client, account = board
+    recent = create(client, marketing_id=account)
+    old = create(client, marketing_id=account)
+    unassigned = create(client)
+    for event in (recent, old, unassigned):
+        assert client.post(f"/api/events/{event['id']}/cancel", json={
+            "expected_version": event["version"],
+        }).status_code == 200
+    stamp = (datetime.now(timezone.utc) - timedelta(days=7, seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with transaction(client.app.state.settings.database_path) as db:
+        db.execute("UPDATE club_events SET cancelled_at = ? WHERE id = ?", (stamp, old["id"]))
+    payload = client.get("/api/my-tasks").json()
+    assert payload["tasks"] == []
+    assert [(event["id"], event["task_status"]) for event in payload["cancelled"]] == [(recent["id"], "Cancelled")]
+    version = payload["cancelled"][0]["version"]
+    assert client.post(f"/api/events/{recent['id']}/restore", json={"expected_version": version}).status_code == 200
+    payload = client.get("/api/my-tasks").json()
+    assert payload["cancelled"] == []
+    assert [event["id"] for event in payload["tasks"]] == [recent["id"]]

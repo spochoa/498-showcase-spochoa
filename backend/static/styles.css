@@ -73,3 +73,26 @@ form, .card { border-color: var(--line); border-radius: 1rem; }
   .calendar-event .event-progress small { font-size: .64rem; }
 }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+.cancelled, .cancelled button, .cancelled button:hover { background: #eeeef2; color: #565a66; }
+.cancelled progress { accent-color: #747888; }
+.cancelled-board { margin-top: 1.5rem; }
+.cancelled-board h2 { font-size: 1.15rem; }
+dialog { width: min(29rem, calc(100% - 3rem)); border: 1px solid var(--line); border-radius: 1rem; padding: 0; }
+dialog form { margin: 0; border: 0; }
+dialog::backdrop { background: #24283880; }
+.mobile-agenda { display: none; }
+@media (max-width: 32rem) {
+  .calendar { display: none; }
+  .mobile-agenda { display: block; }
+}
+.event-progress progress { appearance: none; border: 0; background: #e3e4eb; border-radius: 1rem; overflow: hidden; }
+.event-progress progress::-webkit-progress-bar { background: #e3e4eb; }
+.event-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
+.event-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 1rem; }
+.cancelled .event-progress progress::-webkit-progress-value { background: #747888; }
+.cancelled .event-progress progress::-moz-progress-bar { background: #747888; }
+@media (max-width: 32rem) {
+  .month-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .month-controls h2 { grid-row: 1; grid-column: 1 / -1; margin: .2rem 0; }
+  .month-controls button { padding-inline: .3rem; min-height: 2.75rem; font-size: .88rem; }
+}

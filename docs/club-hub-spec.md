@@ -46,6 +46,8 @@ The calendar shows information completeness independently of marketing completio
 
 **All set** means every readiness requirement is satisfied and the flyer and Instagram post are done. Stories remain separate. Each event shows progress across seven grouped detail steps and two marketing steps. The month board shows Needs info, Ready to make, In marketing (one marketing step done), and All set, with friendly gap messages and reduced-motion-aware confetti on completion.
 
+Either board role can cancel with confirmation and an optional reason, or restore an event. Cancelled events remain visible and greyed out on the calendar and board and are excluded from needs-info counts. The assigned marketer sees them under Cancelled for seven days with “Take down the post if it’s already up.” A current-version repeat leaves the status and reason as saved. Deletion remains core-only.
+
 ## Marketing handoff and My Tasks
 
 Assigning a marketing member immediately puts the event in that person's My Tasks, even when information is missing. No separate director submission or approval is needed.

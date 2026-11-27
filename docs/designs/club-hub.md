@@ -175,6 +175,8 @@ On 409, `showEditConflict()` opens a recovery panel holding the original unsaved
 
 Event serialization derives All set and nine-step progress from readiness and the flyer/post checklist. The month board uses four stages from that same data. The responsive, text-node UI uses a single tangerine accent, type emoji, and local CSS confetti on an All set transition, honoring reduced motion.
 
+Migration 6 adds cancellation timestamp/reason. Board-only cancel/restore mutations reject stale event versions, preserve existing state on matching-version repeats, and keep event data and marketing work intact. My Tasks returns recent cancellations in a separate section for seven elapsed days. The calendar and board still show cancelled events and exclude them from needs-info totals.
+
 #### Tests and acceptance mapping
 
 **Required:** Python HTTP/service tests below; optional browser checks do not gate the showcase. Add `tests/test_club_events.py`: `test_incomplete_event_can_be_saved()`, `test_na_choices_and_required_details()`, `test_readiness_updates_after_edit()`, `test_stale_edit_rejected()`, `test_assignment_removed_without_deleting_event()`, `test_complete_marks_flyer_and_post_only()`, `test_event_date_change_preserves_completed_work()`, and `test_core_only_event_delete()`, plus `test_complete_requires_current_version_and_is_idempotent()`, `test_delete_requires_current_version()`, `test_event_input_limits()`, and `test_calendar_pagination()`. Add `tests/test_checklists.py`: `test_november_20_deadlines()`, `test_month_year_and_leap_boundaries()`, `test_today_is_not_late()`, `test_completed_item_is_not_late()`, and `test_club_timezone_date_boundary()`.
