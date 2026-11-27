@@ -122,6 +122,25 @@ def information_status(event, missing):
     return "Empty"
 
 
+PROGRESS_GROUPS = (
+    ("Event name", "Event date", "Time", "Event type"),
+    ("Director in charge", "Marketing member"),
+    ("Location or Zoom link",),
+    ("Description",),
+    ("Attendance Google Form link",),
+    ("Speaker", "Agenda link"),
+    ("Food",),
+)
+
+
+def marketing_progress(missing, checklist):
+    done = sum(not set(group).intersection(missing) for group in PROGRESS_GROUPS)
+    return {
+        "done": done + sum(checklist[key]["completed_at"] is not None for key in ("flyer", "instagram_post")),
+        "total": len(PROGRESS_GROUPS) + 2,
+    }
+
+
 def serialize_event(db, event, today):
     deadlines = compute_checklist_dates(date.fromisoformat(event["event_date"]))
     checklist = {
@@ -130,8 +149,17 @@ def serialize_event(db, event, today):
     }
     missing = missing_event_fields(event)
     director = db.execute("SELECT display_name FROM users WHERE id = ?", (event["director_id"],)).fetchone()
+    marketing_done = marketing_complete(checklist)
+    all_set = not missing and marketing_done
+    progress = marketing_progress(missing, checklist)
+    stage = (
+        "Needs info" if missing else "All set" if all_set
+        else "In marketing" if progress["done"] == progress["total"] - 1 else "Ready to make"
+    )
     return {
-        **event, "checklist": checklist, "marketing_complete": marketing_complete(checklist),
+        **event, "checklist": checklist, "marketing_complete": marketing_done,
+        "all_set": all_set, "board_stage": stage, "progress": progress,
+        "days_until": (date.fromisoformat(event["event_date"]) - today).days,
         "missing_fields": missing, "information_status": information_status(event, missing),
         "director_name": director[0] if director else None,
     }

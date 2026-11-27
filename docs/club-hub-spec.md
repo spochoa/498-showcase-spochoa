@@ -44,6 +44,8 @@ All event details above must be supplied before the event is ready to make. A ma
 
 The calendar shows information completeness independently of marketing completion: Empty, Partly filled, or Complete. Empty means no readiness details beyond the minimum name and date; Partly filled means some required details remain missing; Complete means all readiness details are supplied. These statuses describe the information, not whether marketing has posted. Opening an event shows exactly which fields are missing.
 
+**All set** means every readiness requirement is satisfied and the flyer and Instagram post are done. Stories remain separate. Each event shows progress across seven grouped detail steps and two marketing steps. The month board shows Needs info, Ready to make, In marketing (one marketing step done), and All set, with friendly gap messages and reduced-motion-aware confetti on completion.
+
 ## Marketing handoff and My Tasks
 
 Assigning a marketing member immediately puts the event in that person's My Tasks, even when information is missing. No separate director submission or approval is needed.

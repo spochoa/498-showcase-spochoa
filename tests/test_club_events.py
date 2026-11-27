@@ -147,3 +147,21 @@ def test_food_readiness_requires_an_assignment_or_no_food(board):
     assigned = patch(client, event, food_id=account).json()
     assert assigned["missing_fields"] == []
     assert patch(client, assigned, food_id=None, food_na=True).json()["missing_fields"] == []
+
+
+def test_all_set_requires_details_food_flyer_and_post_but_not_stories(board):
+    client, account = board
+    event = create(client, **{**details(account), "food_na": False})
+    assert event["progress"] == {"done": 6, "total": 9}
+    event = patch(client, event, food_na=True).json()
+    assert event["board_stage"] == "Ready to make"
+    assert not event["all_set"]
+    event = client.put(f"/api/events/{event['id']}/checklist/flyer", json={
+        "expected_version": event["version"], "completed": True,
+    }).json()
+    assert event["board_stage"] == "In marketing"
+    event = complete(client, event).json()
+    assert event["all_set"] and event["board_stage"] == "All set"
+    assert event["progress"] == {"done": 9, "total": 9}
+    assert event["checklist"]["story_day"]["completed_at"] is None
+    assert not patch(client, event, food_na=False).json()["all_set"]

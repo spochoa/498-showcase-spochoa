@@ -167,11 +167,12 @@ async function renderApp() {
   if (!user) return renderAuth();
   navigation.append(
     button("Calendar", () => leaveForm(renderCalendar)),
+    button("Board", () => leaveForm(renderBoard)),
     button("My Tasks", () => leaveForm(renderMyTasks)),
     button("Accounts", () => leaveForm(renderAccountSettings)),
     button("Sign out", () => leaveForm(submitLogout)),
   );
-  await renderCalendar();
+  await renderBoard();
 }
 
 
@@ -228,6 +229,14 @@ async function loadCalendarMonth(first) {
 }
 
 async function renderCalendar() {
+  return renderMonth(false);
+}
+
+async function renderBoard() {
+  return renderMonth(true);
+}
+
+async function renderMonth(boardView) {
   const request = ++screenRequest;
   if (!month) {
     const window = await apiRequest("/api/events?start=2000-01-01&end=2000-01-01");
@@ -239,11 +248,18 @@ async function renderCalendar() {
   const heading = node("div", undefined, {class: "actions"});
   function shift(delta) {
     month = new Date(first.getFullYear(), first.getMonth() + delta, 1);
-    return renderCalendar();
+    return renderMonth(boardView);
   }
   heading.append(button("Previous month", () => shift(-1)),
     node("h2", first.toLocaleDateString(undefined, {month: "long", year: "numeric"})),
     button("Next month", () => shift(1)), button("New event", () => renderEventForm()));
+  const needsInfo = events.filter(event => event.missing_fields.length).length;
+  const summary = node("p", needsInfo ? `${needsInfo} event${needsInfo === 1 ? "" : "s"} need${needsInfo === 1 ? "s" : ""} details this month.`
+    : "Every event this month has the details it needs.");
+  if (boardView) {
+    showScreen(request, node("h1", "Event board"), heading, summary, buildBoard(events));
+    return;
+  }
   const grid = node("div", undefined, {class: "calendar"});
   for (const day of ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) grid.append(node("strong", day));
   for (let space = 0; space < first.getDay(); space++) grid.append(node("div"));
@@ -252,12 +268,81 @@ async function renderCalendar() {
     const date = isoLocalDate(new Date(first.getFullYear(), first.getMonth(), day));
     cell.append(node("span", String(day)));
     for (const event of events.filter(record => record.event_date === date)) {
-      cell.append(button(event.name, () => openEvent(event.id)), node("small",
-        `${event.information_status} · ${event.marketing_complete ? "Marketing complete" : "Marketing open"}`));
+      const entry = node("div", undefined, {class: "calendar-event"});
+      entry.append(button(eventTitle(event), () => openEvent(event.id)), node("small", event.board_stage), renderProgress(event));
+      cell.append(entry);
     }
     grid.append(cell);
   }
-  showScreen(request, node("h1", "Calendar"), heading, grid);
+  showScreen(request, node("h1", "Calendar"), heading, summary, grid);
+}
+
+function eventTitle(event) {
+  const icons = [
+    [/game/i, "🎲"], [/workshop|training/i, "🛠️"], [/study/i, "📚"],
+    [/social|mixer|party/i, "🎉"], [/speaker|talk/i, "🎤"], [/meeting/i, "💬"],
+  ];
+  const icon = icons.find(([pattern]) => pattern.test(event.event_type))?.[1] ?? "📅";
+  return `${icon} ${event.name}`;
+}
+
+function renderProgress(event) {
+  const meter = node("div", undefined, {class: "event-progress"});
+  const {done, total} = event.progress;
+  const label = `${done} of ${total} steps done`;
+  meter.append(node("progress", undefined, {value: done, max: total, "aria-label": label}), node("small", label));
+  return meter;
+}
+
+function gapMessage(event) {
+  if (!event.missing_fields.length) return "";
+  const gap = event.missing_fields[0] === "Location or Zoom link" ? "a location" : event.missing_fields[0].toLowerCase();
+  const timing = event.days_until === 0 ? " is today and" : event.days_until > 0
+    ? ` is in ${event.days_until} day${event.days_until === 1 ? "" : "s"} and` : "";
+  return `${event.name}${timing} still needs ${gap}.`;
+}
+
+function eventCard(event) {
+  const card = node("article", undefined, {class: "card event-card"});
+  card.append(node("small", event.event_date), button(eventTitle(event), () => openEvent(event.id)));
+  const gap = gapMessage(event);
+  if (gap) card.append(node("p", gap));
+  card.append(renderProgress(event));
+  return card;
+}
+
+function buildBoard(events) {
+  const board = node("div", undefined, {class: "event-board"});
+  const columns = {
+    "Needs info": "No details to chase here.",
+    "Ready to make": "Ready events will land here.",
+    "In marketing": "Flyer and post work goes here once one is done.",
+    "All set": "Finished events will get their moment here.",
+  };
+  for (const [stage, empty] of Object.entries(columns)) {
+    const column = node("section", undefined, {class: "board-column"});
+    column.append(node("h2", stage));
+    const matches = events.filter(event => event.board_stage === stage);
+    if (!matches.length) column.append(node("p", empty, {class: "empty-state"}));
+    for (const event of matches) column.append(eventCard(event));
+    board.append(column);
+  }
+  return board;
+}
+
+function celebrateAllSet(previous, saved, request) {
+  if (!previous || previous.all_set || !saved.all_set || request !== screenRequest
+    || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const burst = node("div", undefined, {class: "confetti", "aria-hidden": "true"});
+  for (let index = 0; index < 16; index++) {
+    const piece = node("i");
+    const angle = index * Math.PI / 8;
+    piece.style.setProperty("--x", `${Math.cos(angle) * (70 + index * 4)}px`);
+    piece.style.setProperty("--y", `${Math.sin(angle) * (70 + index * 4)}px`);
+    burst.append(piece);
+  }
+  app.append(burst);
+  setTimeout(() => burst.remove(), 650);
 }
 
 async function openEvent(id) {
@@ -267,7 +352,9 @@ async function openEvent(id) {
 
 function renderReadiness(event) {
   const section = node("section", undefined, {class: "card"});
-  section.append(node("h2", `Event information: ${event.information_status}`));
+  section.append(node("h2", event.all_set ? "All set 🎉" : event.board_stage), renderProgress(event),
+    node("p", `Event information: ${event.information_status}`));
+  if (event.missing_fields.length) section.append(node("p", gapMessage(event)));
   if (event.missing_fields.length) {
     const list = node("ul");
     for (const label of event.missing_fields) list.append(node("li", label));
@@ -341,9 +428,10 @@ async function renderEventForm(event, request = ++screenRequest) {
     if (draftDirty && !confirm("Save event details and discard unsaved draft edits?")) return;
     return saveEvent(event, formEventData(form, data), loadedFields);
   });
-  if (!showScreen(request, node("h1", event ? event.name : "New event"), form)) return;
+  if (!showScreen(request, node("h1", event ? eventTitle(event) : "New event"), form)) return;
   if (!event) return;
-  app.append(renderReadiness(event), renderChecklist(event));
+  form.before(renderReadiness(event));
+  app.append(renderChecklist(event));
   if (user.role === "core") app.append(button("Delete event", () => leaveForm(() => submitEventDeletion(event))));
   const drafts = node("section", undefined, {class: "drafts card"});
   app.append(drafts);
@@ -376,6 +464,7 @@ async function saveEvent(event, data, baseline) {
     if (request === screenRequest) {
       formDirty = false;
       await renderEventForm(saved, request);
+      celebrateAllSet(event, saved, request);
     }
   } catch (error) {
     if (error.code !== "stale_version") throw error;
@@ -442,12 +531,16 @@ async function eventAction(event, suffix, method, data = {}) {
 
 async function submitChecklistItem(event, item, completed) {
   const request = screenRequest;
-  await renderEventForm(await eventAction(event, `/checklist/${item}`, "PUT", {completed}), request);
+  const saved = await eventAction(event, `/checklist/${item}`, "PUT", {completed});
+  await renderEventForm(saved, request);
+  celebrateAllSet(event, saved, request);
 }
 
 async function submitMarketingComplete(event) {
   const request = screenRequest;
-  await renderEventForm(await eventAction(event, "/complete", "POST"), request);
+  const saved = await eventAction(event, "/complete", "POST");
+  await renderEventForm(saved, request);
+  celebrateAllSet(event, saved, request);
 }
 
 async function submitEventDeletion(event) {
@@ -461,14 +554,14 @@ async function renderMyTasks() {
   const request = ++screenRequest;
   const {tasks} = await apiRequest("/api/my-tasks");
   if (!showScreen(request, node("h1", "My Tasks"))) return;
-  if (!tasks.length) app.append(node("p", "You have no assigned events."));
+  if (!tasks.length) app.append(node("p", "All quiet here. Events will show up when you’re assigned to marketing."));
   for (const event of tasks) {
     const section = node("article", undefined, {class: "card"});
-    section.append(button(event.name, () => openEvent(event.id)),
+    section.append(button(eventTitle(event), () => openEvent(event.id)),
       node("p", `${event.event_date} · ${event.task_status}`),
       node("p", event.director_name || "Director not assigned"));
     if (event.missing_fields.length) section.append(node("p", `Missing: ${event.missing_fields.join(", ")}`));
-    section.append(renderChecklist(event, false));
+    section.append(renderProgress(event), renderChecklist(event, false));
     app.append(section);
   }
 }
