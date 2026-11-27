@@ -10,7 +10,9 @@ from starlette.exceptions import HTTPException
 
 from backend.accounts import router as accounts_router
 from backend.auth import _clear_session_cookie, authorize_dependency, get_session, router as auth_router
+from backend.club_events import router as events_router
 from backend.database import initialize_database
+from backend.tasks import router as tasks_router
 from backend.settings import Settings
 
 LOGGER = logging.getLogger("club_hub")
@@ -124,6 +126,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(accounts_router)
+    app.include_router(events_router)
+    app.include_router(tasks_router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/")

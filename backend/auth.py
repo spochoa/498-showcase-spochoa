@@ -124,6 +124,14 @@ POLICIES = {
     ("PUT", "/api/club/join-code"): "core",
     ("POST", "/api/accounts/{id}/promote"): "core",
     ("DELETE", "/api/accounts/{id}"): "core",
+    ("POST", "/api/events"): "board",
+    ("GET", "/api/events"): "board",
+    ("GET", "/api/events/{id}"): "board",
+    ("PATCH", "/api/events/{id}"): "board",
+    ("PUT", "/api/events/{id}/checklist/{item}"): "board",
+    ("POST", "/api/events/{id}/complete"): "board",
+    ("DELETE", "/api/events/{id}"): "core",
+    ("GET", "/api/my-tasks"): "board",
 }
 
 

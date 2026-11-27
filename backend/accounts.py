@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from backend.auth import PASSWORD_HASHER, authorize_request, json_object, normalize_join_code, public_user
-from backend.database import transaction
+from backend.database import transaction, utc_timestamp
 
 router = APIRouter(prefix="/api")
 
@@ -48,5 +48,10 @@ def remove_account(id: str, request: Request):
             raise HTTPException(404, "Account not found.")
         if row["role"] == "core" and db.execute("SELECT COUNT(*) FROM users WHERE role = 'core'").fetchone()[0] == 1:
             raise HTTPException(409, "Keep at least one core board account.")
+        db.execute(
+            "UPDATE club_events SET version = version + 1, updated_at = ? "
+            "WHERE director_id = ? OR marketing_id = ?",
+            (utc_timestamp(), id, id),
+        )
         db.execute("DELETE FROM users WHERE id = ?", (id,))
     return Response(status_code=204)

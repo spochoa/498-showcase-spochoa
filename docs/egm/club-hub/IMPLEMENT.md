@@ -58,6 +58,12 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 | tests/test_database.py | Club Hub foundation | done |
 | tests/test_permissions.py | Club Hub foundation | done |
 | tests/test_startup.py | Club Hub foundation | done |
+| backend/checklists.py | Date arithmetic and completion | done |
+| backend/club_events.py | Event API, readiness, and versioned mutations | done |
+| backend/tasks.py | My Tasks status and ordering | done |
+| tests/test_checklists.py | Deadline edge cases | done |
+| tests/test_club_events.py | Event HTTP and version checks | done |
+| tests/test_tasks.py | Assignment and status checks | done |
 
 ## Drift
 
@@ -67,3 +73,5 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 - Live check: `.venv/bin/python -m scripts.check_toolkit` reached `https://api.toolkit.umgpt.umich.edu/v1`. The `GET /models` listing worked, but `POST /responses` with the historical Luna candidate returned HTTP 401 and the listed low-cost fallback failed. A bounded supplemental `POST /chat/completions` check returned 401 for listed `gpt-4o-mini`, `gpt-4.1-mini`, and `gpt-4.1-nano`. Low-cost choices came from https://its.umich.edu/computing/ai/pricing. No generation endpoint/model pair verified. Leave runtime model unset and proceed under the approved fallback. Probe requests used synthetic event text. Browser check is inapplicable to the probe.
 
 - Step 2: `.venv/bin/python -m pytest tests/ -m "not browser" -q` — 24 passed. Local Chrome screen check created a core account with the join code, inspected Accounts, logged out and signed in again.
+
+- Step 3: `.venv/bin/python -m pytest -q` — 56 passed. `node --check backend/static/app.js` passed. Chrome local check created an assigned incomplete event, verified the calculated flyer date, completed the flyer/post, and found the event through My Tasks and the month calendar.

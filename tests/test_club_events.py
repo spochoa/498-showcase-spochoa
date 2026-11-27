@@ -1,0 +1,138 @@
+from fastapi.testclient import TestClient
+import pytest
+
+from test_auth import ORIGIN, make_app, signup
+
+
+@pytest.fixture
+def board(tmp_path):
+    app = make_app(tmp_path)
+    with TestClient(app) as client:
+        client.headers.update(ORIGIN)
+        yield client, signup(client).json()["user"]["id"]
+
+
+def create(client, **values):
+    response = client.post("/api/events", json={"name": "Game night", "event_date": "2026-11-20", **values})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def details(account):
+    return dict(director_id=account, marketing_id=account, event_time="18:00",
+                event_type="Social", location="Room 3", description="Bring a game.",
+                attendance_url="https://example.test/form", speaker_na=True, agenda_na=True)
+
+
+def patch(client, event, **values):
+    return client.patch(f"/api/events/{event['id']}", json={"expected_version": event["version"], **values})
+
+
+def complete(client, event, version=None):
+    return client.post(f"/api/events/{event['id']}/complete",
+                       json={"expected_version": event["version"] if version is None else version})
+
+
+def test_incomplete_event_can_be_saved(board):
+    client, _ = board
+    event = create(client)
+    assert event["information_status"] == "Empty"
+    assert "Location or Zoom link" in event["missing_fields"]
+
+
+def test_na_choices_and_required_details(board):
+    client, account = board
+    event = create(client, **details(account))
+    assert event["missing_fields"] == []
+    assert patch(client, event, speaker="Guest").status_code == 400
+
+
+def test_readiness_updates_after_edit(board):
+    client, account = board
+    event = create(client, **{**details(account), "location": ""})
+    assert event["information_status"] == "Partly filled"
+    assert patch(client, event, location="Room 3").json()["information_status"] == "Complete"
+
+
+def test_stale_edit_rejected(board):
+    client, _ = board
+    event = create(client)
+    assert patch(client, event, name="Updated").status_code == 200
+    stale = patch(client, event, name="Older edit")
+    assert stale.status_code == 409 and stale.json()["code"] == "stale_version"
+
+
+def test_assignment_removed_without_deleting_event(board):
+    client, _ = board
+    member = signup(TestClient(client.app), "bob").json()["user"]["id"]
+    event = create(client, director_id=member, marketing_id=member)
+    assert client.delete(f"/api/accounts/{member}").status_code == 204
+    saved = client.get(f"/api/events/{event['id']}").json()
+    assert saved["director_id"] is None and saved["marketing_id"] is None
+    assert saved["version"] == event["version"] + 1
+
+
+def test_complete_marks_flyer_and_post_only(board):
+    client, _ = board
+    result = complete(client, create(client)).json()
+    assert result["marketing_complete"]
+    assert result["checklist"]["story_day"]["completed_at"] is None
+
+
+def test_event_date_change_preserves_completed_work(board):
+    client, _ = board
+    event = complete(client, create(client)).json()
+    moved = patch(client, event, event_date="2026-12-15").json()
+    assert moved["checklist"]["flyer"] == {
+        "due_date": "2026-12-08", "completed_at": event["checklist"]["flyer"]["completed_at"], "late": False,
+    }
+
+
+def test_core_only_event_delete(board):
+    client, _ = board
+    event = create(client)
+    member = TestClient(client.app, headers=ORIGIN)
+    signup(member, "bob")
+    url = f"/api/events/{event['id']}"
+    assert member.request("DELETE", url, json={"expected_version": event["version"]}).status_code == 403
+    assert client.request("DELETE", url, json={"expected_version": event["version"]}).status_code == 204
+    assert client.get(url).status_code == 404
+
+
+def test_complete_requires_current_version_and_is_idempotent(board):
+    client, _ = board
+    event = create(client)
+    assert client.post(f"/api/events/{event['id']}/complete", json={}).status_code == 400
+    completed = complete(client, event).json()
+    assert complete(client, event).status_code == 409
+    assert complete(client, completed).json() == completed
+
+
+def test_delete_requires_current_version(board):
+    client, _ = board
+    event = create(client)
+    patch(client, event, name="New name")
+    assert client.request("DELETE", f"/api/events/{event['id']}",
+                          json={"expected_version": event["version"]}).status_code == 409
+
+
+@pytest.mark.parametrize("values", [
+    {"name": "x" * 201}, {"flyer_links": ["https://example.test"] * 6},
+    {"attendance_url": "https://user:pass@example.test"}, {"event_date": "2026-02-31"},
+    {"event_time": "24:00"}, {"speaker_na": 1}, {"description": "x" * 65536},
+])
+def test_event_input_limits(board, values):
+    client, _ = board
+    response = client.post("/api/events", json={"name": "Game night", "event_date": "2026-11-20", **values})
+    assert response.status_code in (400, 413)
+
+
+def test_calendar_pagination(board):
+    client, _ = board
+    first = create(client, event_date="2026-11-19")
+    second = create(client)
+    url = "/api/events?start=2026-11-01&end=2026-11-30&limit=1"
+    page = client.get(url).json()
+    assert page["events"][0]["id"] == first["id"]
+    assert client.get(f"{url}&offset={page['next_offset']}").json()["events"][0]["id"] == second["id"]
+    assert client.get("/api/events?start=2020-01-01&end=2026-11-01").status_code == 400

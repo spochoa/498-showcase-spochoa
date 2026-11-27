@@ -68,3 +68,33 @@ def test_all_pending_migrations_rollback_atomically(tmp_path, monkeypatch):
         database.initialize_database(path, JOIN_CODE)
     with database.transaction(path) as db:
         assert not db.execute("SELECT name FROM sqlite_schema").fetchall()
+
+
+def test_event_migration_and_reopen(tmp_path, monkeypatch):
+    path = tmp_path / "club.sqlite"
+    migrations = database.MIGRATIONS
+    monkeypatch.setattr(database, "MIGRATIONS", {1: database.migrate_base})
+    database.initialize_database(path, JOIN_CODE)
+    monkeypatch.setattr(database, "MIGRATIONS", migrations)
+    database.initialize_database(path)
+    database.initialize_database(path)
+    with database.transaction(path) as db:
+        assert db.execute("SELECT version FROM schema_version WHERE version = 2").fetchone()
+        assert db.execute("SELECT COUNT(*) FROM club_events").fetchone()[0] == 0
+
+
+def test_failed_event_migration_rolls_back(tmp_path, monkeypatch):
+    path = tmp_path / "club.sqlite"
+    migrations = database.MIGRATIONS
+    monkeypatch.setattr(database, "MIGRATIONS", {1: database.migrate_base})
+    database.initialize_database(path, JOIN_CODE)
+
+    def fail(db, join_code):
+        database.migrate_events(db, join_code)
+        raise ValueError("injected failure")
+
+    monkeypatch.setattr(database, "MIGRATIONS", {**migrations, 2: fail})
+    with pytest.raises(ValueError):
+        database.initialize_database(path)
+    with database.transaction(path) as db:
+        assert database.inspect_schema_identity(db) == 1

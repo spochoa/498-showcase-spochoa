@@ -148,8 +148,265 @@ async function renderAccountSettings(message) {
 async function renderApp() {
   navigation.replaceChildren();
   if (!user) return renderAuth();
-  navigation.append(button("Accounts", renderAccountSettings), button("Sign out", submitLogout));
-  await renderAccountSettings();
+  navigation.append(
+    button("Calendar", () => leaveForm(renderCalendar)),
+    button("My Tasks", () => leaveForm(renderMyTasks)),
+    button("Accounts", () => leaveForm(renderAccountSettings)),
+    button("Sign out", () => leaveForm(submitLogout)),
+  );
+  await renderCalendar();
+}
+
+
+const eventFields = {
+  name: ["Event name", "text"],
+  event_date: ["Event date", "date"],
+  event_time: ["Time", "time"],
+  event_type: ["Event type", "text"],
+  location: ["Location or Zoom link", "text"],
+  description: ["Description (3–5 sentences)", "textarea"],
+  director_id: ["Director in charge", "account"],
+  marketing_id: ["Marketing member", "account"],
+  attendance_url: ["Attendance Google Form link", "url"],
+  speaker: ["Speaker", "text"],
+  speaker_na: ["Speaker not applicable", "checkbox"],
+  agenda_url: ["Agenda link", "url"],
+  agenda_na: ["Agenda not applicable", "checkbox"],
+  flyer_links: ["Extra flyer links (one per line)", "textarea"],
+};
+const checklistLabels = {
+  flyer: "Flyer", instagram_post: "Instagram post",
+  story_before: "Instagram story, day before", story_day: "Instagram story, event day",
+};
+let month;
+let formDirty = false;
+
+window.addEventListener("beforeunload", event => {
+  if (formDirty) event.preventDefault();
+});
+
+function leaveForm(action) {
+  if (formDirty && !confirm("Leave this page and discard unsaved changes?")) return;
+  formDirty = false;
+  return action();
+}
+
+function isoLocalDate(date) {
+  return [String(date.getFullYear()).padStart(4, "0"), date.getMonth() + 1, date.getDate()]
+    .map(value => String(value).padStart(2, "0")).join("-");
+}
+
+async function loadCalendarMonth(first) {
+  const end = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+  const range = `start=${isoLocalDate(first)}&end=${isoLocalDate(end)}`;
+  let offset = 0;
+  const events = [];
+  do {
+    const page = await apiRequest(`/api/events?${range}&offset=${offset}`);
+    events.push(...page.events);
+    offset = page.next_offset;
+  } while (offset !== null);
+  return {events, lastDay: end.getDate()};
+}
+
+async function renderCalendar() {
+  if (!month) {
+    const window = await apiRequest("/api/events?start=2000-01-01&end=2000-01-01");
+    month = new Date(window.club_today + "T12:00:00");
+  }
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const {events, lastDay} = await loadCalendarMonth(first);
+  const heading = node("div", undefined, {class: "actions"});
+  function shift(delta) {
+    month = new Date(first.getFullYear(), first.getMonth() + delta, 1);
+    return renderCalendar();
+  }
+  heading.append(button("Previous month", () => shift(-1)),
+    node("h2", first.toLocaleDateString(undefined, {month: "long", year: "numeric"})),
+    button("Next month", () => shift(1)), button("New event", () => renderEventForm()));
+  const grid = node("div", undefined, {class: "calendar"});
+  for (const day of ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) grid.append(node("strong", day));
+  for (let space = 0; space < first.getDay(); space++) grid.append(node("div"));
+  for (let day = 1; day <= lastDay; day++) {
+    const cell = node("div", undefined, {class: "calendar-day"});
+    const date = isoLocalDate(new Date(first.getFullYear(), first.getMonth(), day));
+    cell.append(node("span", String(day)));
+    for (const event of events.filter(record => record.event_date === date)) {
+      cell.append(button(event.name, () => openEvent(event.id)), node("small",
+        `${event.information_status} · ${event.marketing_complete ? "Marketing complete" : "Marketing open"}`));
+    }
+    grid.append(cell);
+  }
+  app.replaceChildren(node("h1", "Calendar"), heading, grid);
+}
+
+async function openEvent(id) {
+  return renderEventForm(await apiRequest(`/api/events/${id}`));
+}
+
+function renderReadiness(event) {
+  const section = node("section", undefined, {class: "card"});
+  section.append(node("h2", `Event information: ${event.information_status}`));
+  if (event.missing_fields.length) {
+    const list = node("ul");
+    for (const label of event.missing_fields) list.append(node("li", label));
+    section.append(node("p", "Missing details"), list);
+  }
+  return section;
+}
+
+function renderChecklist(event, interactive = true) {
+  const section = node("section", undefined, {class: "card"});
+  section.append(node("h2", event.marketing_complete ? "Marketing complete" : "Marketing checklist"));
+  const list = node("ul");
+  for (const [item, label] of Object.entries(checklistLabels)) {
+    const state = event.checklist[item];
+    const line = node("li");
+    line.append(node("span", `${label} · ${state.due_date}${state.completed_at ? " · Done" : ""}`));
+    if (state.late) line.append(" ", node("strong", "Late: post now", {class: "error"}));
+    if (interactive) line.append(" ", button(state.completed_at ? "Reopen" : "Mark done",
+      () => leaveForm(() => submitChecklistItem(event, item, !state.completed_at))));
+    list.append(line);
+  }
+  section.append(list);
+  if (interactive && !event.marketing_complete) {
+    section.append(button("Complete", () => leaveForm(() => submitMarketingComplete(event))),
+      node("p", "Complete marks the flyer and Instagram post done."));
+  }
+  return section;
+}
+
+function eventControl(key, [label, type], event, accounts) {
+  const wrapper = node("label", label);
+  const attrs = {name: key};
+  let control;
+  if (type === "account") {
+    control = node("select", undefined, attrs);
+    control.append(node("option", "Unassigned", {value: ""}));
+    for (const account of accounts) control.append(node("option", account.display_name, {value: account.id}));
+  } else if (type === "textarea") {
+    control = node("textarea", undefined, {...attrs, rows: "3"});
+  } else {
+    control = node("input", undefined, {...attrs, type});
+  }
+  if (type === "checkbox") control.checked = Boolean(event?.[key]);
+  else control.value = key === "flyer_links" ? (event?.[key] || []).join("\n") : event?.[key] || "";
+  if (key === "name" || key === "event_date") control.required = true;
+  wrapper.append(control);
+  return wrapper;
+}
+
+function formEventData(form) {
+  const data = Object.fromEntries(new FormData(form));
+  for (const key of ["director_id", "marketing_id", "event_time"]) data[key] ||= null;
+  for (const key of ["speaker_na", "agenda_na"]) data[key] = form.elements[key].checked;
+  data.flyer_links = data.flyer_links.split("\n").map(link => link.trim()).filter(Boolean);
+  return data;
+}
+
+async function renderEventForm(event) {
+  const {accounts} = await apiRequest("/api/accounts");
+  const form = node("form");
+  const fields = node("div", undefined, {class: "event-fields"});
+  for (const [key, labels] of Object.entries(eventFields)) fields.append(eventControl(key, labels, event, accounts));
+  form.append(fields, node("button", "Save event", {type: "submit"}));
+  form.addEventListener("input", () => { formDirty = true; });
+  bindForm(form, () => saveEvent(event, formEventData(form)));
+  app.replaceChildren(node("h1", event ? event.name : "New event"), form);
+  if (!event) return;
+  app.append(renderReadiness(event), renderChecklist(event));
+  if (user.role === "core") app.append(button("Delete event", () => leaveForm(() => submitEventDeletion(event))));
+}
+
+async function saveEvent(event, data) {
+  try {
+    const saved = event
+      ? await apiRequest(`/api/events/${event.id}`, "PATCH", {...data, expected_version: event.version})
+      : await apiRequest("/api/events", "POST", data);
+    formDirty = false;
+    await renderEventForm(saved);
+  } catch (error) {
+    if (error.code !== "stale_version") throw error;
+    await showEditConflict(data, () => loadConflictLatest(event.id), saveEvent, renderEventForm, eventFields);
+  }
+}
+
+async function loadConflictLatest(id) {
+  return apiRequest(`/api/events/${id}`);
+}
+
+function discardLocalConflict(latest, render) {
+  formDirty = false;
+  return render(latest);
+}
+
+function applySelectedConflictFields(latest, local, selected, save) {
+  return save(latest, Object.fromEntries(selected.map(control => [control.value, local[control.value]])));
+}
+
+async function showEditConflict(local, load, save, render, labels) {
+  const latest = await load();
+  const panel = node("section", undefined, {class: "card conflict"});
+  panel.append(node("h2", "Review the latest version"),
+    node("p", "Select the values you want to reapply. The other fields keep their latest values."));
+  const controls = [];
+  for (const [key, value] of Object.entries(local)) {
+    if (JSON.stringify(value) === JSON.stringify(latest[key])) continue;
+    const control = node("input", undefined, {type: "checkbox", value: key});
+    const label = node("label", labels[key][0]);
+    const compare = node("div", undefined, {class: "comparison"});
+    compare.append(node("p", `Your value: ${JSON.stringify(value)}`),
+      node("p", `Latest value: ${JSON.stringify(latest[key])}`));
+    label.prepend(control);
+    panel.append(label, compare);
+    controls.push(control);
+  }
+  panel.append(button("Save selected changes", () =>
+    applySelectedConflictFields(latest, local, controls.filter(control => control.checked), save)),
+  " ", button("Discard local changes", () => discardLocalConflict(latest, render)));
+  app.querySelector(".conflict")?.remove();
+  app.prepend(panel);
+  panel.scrollIntoView();
+}
+
+async function eventAction(event, suffix, method, data = {}) {
+  try {
+    return await apiRequest(`/api/events/${event.id}${suffix}`, method,
+      {...data, expected_version: event.version});
+  } catch (error) {
+    if (error.code !== "stale_version") throw error;
+    await openEvent(event.id);
+    throw new Error("This event changed. Review the latest details and try again.");
+  }
+}
+
+async function submitChecklistItem(event, item, completed) {
+  await renderEventForm(await eventAction(event, `/checklist/${item}`, "PUT", {completed}));
+}
+
+async function submitMarketingComplete(event) {
+  await renderEventForm(await eventAction(event, "/complete", "POST"));
+}
+
+async function submitEventDeletion(event) {
+  if (!confirm("Delete this event?")) return;
+  await eventAction(event, "", "DELETE");
+  await renderCalendar();
+}
+
+async function renderMyTasks() {
+  const {tasks} = await apiRequest("/api/my-tasks");
+  app.replaceChildren(node("h1", "My Tasks"));
+  if (!tasks.length) app.append(node("p", "You have no assigned events."));
+  for (const event of tasks) {
+    const section = node("article", undefined, {class: "card"});
+    section.append(button(event.name, () => openEvent(event.id)),
+      node("p", `${event.event_date} · ${event.task_status}`),
+      node("p", event.director_name || "Director not assigned"));
+    if (event.missing_fields.length) section.append(node("p", `Missing: ${event.missing_fields.join(", ")}`));
+    section.append(renderChecklist(event, false));
+    app.append(section);
+  }
 }
 
 loadSession().catch(showError);

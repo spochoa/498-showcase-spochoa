@@ -14,3 +14,16 @@ button[type=submit] { background: #184568; color: white; }
 button:disabled { cursor: wait; opacity: .6; }
 .error { color: #9a2430; }
 .error:empty { display: none; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; }
+.calendar-day { min-height: 5rem; background: white; border: 1px solid #d3dce4; padding: .3rem; overflow-wrap: anywhere; }
+.calendar-day button, .calendar-day small { display: block; margin-top: .25rem; }
+.calendar-day button { width: 100%; overflow-wrap: anywhere; }
+.event-fields, .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1rem; }
+.comparison { overflow-wrap: anywhere; }
+.conflict { border-color: #a26b20; }
+li { margin-block: .25rem; }
+@media (max-width: 42rem) {
+  .calendar { gap: .15rem; font-size: .8rem; }
+  .calendar-day button { padding: .2rem; font-size: .75rem; }
+  .event-fields { grid-template-columns: 1fr; }
+}
