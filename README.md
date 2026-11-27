@@ -15,3 +15,18 @@ Visit http://127.0.0.1:8000. The first signup is core board. The initial join co
 Run HTTP tests with `python -m pytest tests/ -m "not browser"`. To verify Toolkit using fake event text, set `UMGPT_TOOLKIT_API_KEY` in the environment and run `python -m scripts.check_toolkit`. Configure the verified base URL and model only after a successful probe. Club Hub works without Toolkit configuration.
 
 The must-ship showcase runs on one laptop. Attendance, photos, and remote deployment are deferred.
+
+## Synthetic demo
+
+Use a separate database. With the local settings above still exported, run:
+
+```sh
+export DATABASE_PATH=runtime/club-hub-demo.sqlite3
+read -rs 'CLUB_DEMO_PASSWORD?Password for the synthetic demo accounts: '
+export CLUB_DEMO_PASSWORD
+python -m scripts.seed_demo
+unset CLUB_DEMO_PASSWORD
+python -m uvicorn backend.main:app
+```
+
+Sign in as `morgan@example.test` (core board) or `riley@example.test` (e-board) using the password entered when seeding first succeeded. Use Riley's My Tasks to see waiting, ready, and completed examples. The sample events span the current week and may appear in two calendar months. Reruns preserve saved changes and existing passwords. Create real board accounts only in a separate Club Hub database.

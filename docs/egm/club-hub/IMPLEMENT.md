@@ -68,6 +68,8 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 | backend/drafts.py | Versioned Generate, Accept, Edit, and Redo routes | done |
 | tests/test_toolkit.py | HTTP transport, limits, and response safety tests | done |
 | tests/test_drafts.py | Draft HTTP workflow and concurrent update tests | done |
+| scripts/seed_demo.py | Guarded synthetic demo fixtures | done |
+| tests/test_seed_demo.py | Demo login, scope, and rerun HTTP coverage | done |
 
 ## Drift
 
@@ -83,3 +85,5 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 - Step 3: `.venv/bin/python -m pytest -q` — 56 passed. `node --check backend/static/app.js` passed. Chrome local check created an assigned incomplete event, verified the calculated flyer date, completed the flyer/post, and found the event through My Tasks and the month calendar.
 
 - Step 4: `.venv/bin/python -m pytest -q` — 82 passed. Concurrent HTTP mutation cases use a worker thread to keep the test client out of its own event loop. Chrome checked manual editing, canceled/confirmed replacement, the real missing-model error and Retry, plus Generate/Accept/Edit/Redo and literal HTML rendering with synthetic replies. Live generation remains unverified.
+
+- Step 5: `.venv/bin/python -m pytest -q` — 89 passed. The standalone seed command initialized a disposable database and printed synthetic addresses. Chrome signed in as Riley, checked all three task states, opened the waiting item guidance, and inspected the sample draft. The CLI requires an explicit database path to keep demo setup separate.

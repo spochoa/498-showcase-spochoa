@@ -62,3 +62,8 @@ CREATE TABLE event_drafts (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (event_id, kind)
 );
+
+CREATE TABLE demo_seed (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    owner TEXT NOT NULL CHECK (owner = 'club-hub-demo-v1')
+);

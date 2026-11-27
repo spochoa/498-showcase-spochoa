@@ -249,6 +249,8 @@ async def signup(request: Request, response: Response):
     password_hash = PASSWORD_HASHER.hash(password)
     try:
         with transaction(settings.database_path) as db:
+            if db.execute("SELECT 1 FROM demo_seed WHERE singleton = 1").fetchone():
+                raise HTTPException(403, "Sign-up is disabled in the demo database.")
             join_code_hash = db.execute("SELECT join_code_hash FROM club_settings").fetchone()[0]
             if not verify_secret(join_code_hash, join_code):
                 raise HTTPException(403, "Join code is incorrect.")

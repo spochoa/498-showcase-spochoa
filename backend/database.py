@@ -136,7 +136,17 @@ def migrate_drafts(db, _join_code):
 EXPECTED_COLUMNS[3] = {
     "event_drafts": {"event_id", "kind", "text", "state", "version", "updated_at"},
 }
-MIGRATIONS = {1: migrate_base, 2: migrate_events, 3: migrate_drafts}
+def migrate_demo_seed(db, _join_code):
+    db.execute("""
+        CREATE TABLE demo_seed (
+            singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+            owner TEXT NOT NULL CHECK (owner = 'club-hub-demo-v1')
+        )
+    """)
+
+
+EXPECTED_COLUMNS[4] = {"demo_seed": {"singleton", "owner"}}
+MIGRATIONS = {1: migrate_base, 2: migrate_events, 3: migrate_drafts, 4: migrate_demo_seed}
 
 
 def inspect_schema_identity(db):
