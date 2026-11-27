@@ -6,7 +6,9 @@ goldfish_path: docs/egm/club-hub/GOLDFISH.md
 goldfish_round_used: 1
 human_review_gate: passed
 start_date: 2026-11-27
-status: in-progress
+status: complete
+end_date: 2026-11-27
+next_step: /mean-review
 
 Build order is the Toolkit probe, accounts foundation, events and tasks, drafts, demo seed, and showcase notes. Attendance, photos, and Playwright are excluded.
 
@@ -70,6 +72,7 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 | tests/test_drafts.py | Draft HTTP workflow and concurrent update tests | done |
 | scripts/seed_demo.py | Guarded synthetic demo fixtures | done |
 | tests/test_seed_demo.py | Demo login, scope, and rerun HTTP coverage | done |
+| docs/showcase-notes.md | Five showcase notes checked against the seeded application | done |
 
 ## Drift
 
@@ -87,3 +90,5 @@ Build order is the Toolkit probe, accounts foundation, events and tasks, drafts,
 - Step 4: `.venv/bin/python -m pytest -q` — 82 passed. Concurrent HTTP mutation cases use a worker thread to keep the test client out of its own event loop. Chrome checked manual editing, canceled/confirmed replacement, the real missing-model error and Retry, plus Generate/Accept/Edit/Redo and literal HTML rendering with synthetic replies. Live generation remains unverified.
 
 - Step 5: `.venv/bin/python -m pytest -q` — 89 passed. The standalone seed command initialized a disposable database and printed synthetic addresses. Chrome signed in as Riley, checked all three task states, opened the waiting item guidance, and inspected the sample draft. The CLI requires an explicit database path to keep demo setup separate.
+
+- Step 6: `.venv/bin/python -m pytest tests/ -m "not browser" -q` — 89 passed. Rehearsed the five notes in Chrome on the local seeded application. Board game night moved from waiting to ready and then marketing Complete. The Portfolio workshop draft stayed saved after Generate showed the configured unavailable error and Retry. `git diff --check` passed.
