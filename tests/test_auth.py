@@ -79,3 +79,89 @@ def test_join_code_rotation(tmp_path):
         assert client.get("/api/session").status_code == 200
         assert signup(client, "bob").status_code == 403
         assert signup(client, "bob", join_code="another-fake-code").status_code == 201
+
+
+def test_argon2_work_runs_off_event_loop_without_write_lock(tmp_path, monkeypatch):
+    import sqlite3
+    import threading
+
+    from backend import auth
+
+    app = make_app(tmp_path)
+    loop_threads = []
+    work = []
+    parse_body = auth.json_object
+    hasher = auth.PASSWORD_HASHER
+
+    async def record_loop(request):
+        loop_threads.append(threading.get_ident())
+        return await parse_body(request)
+
+    def check_worker(operation):
+        worker_thread = threading.get_ident()
+        with sqlite3.connect(app.state.settings.database_path, timeout=0) as db:
+            db.execute("BEGIN IMMEDIATE")
+        work.append((operation, worker_thread))
+
+    class ObservedHasher:
+        def hash(self, plaintext):
+            check_worker("hash")
+            return hasher.hash(plaintext)
+
+        def verify(self, digest, plaintext):
+            check_worker("verify")
+            return hasher.verify(digest, plaintext)
+
+    monkeypatch.setattr(auth, "json_object", record_loop)
+    monkeypatch.setattr(auth, "PASSWORD_HASHER", ObservedHasher())
+    with TestClient(app) as client:
+        assert signup(client).status_code == 201
+        assert client.post("/api/auth/login", headers=ORIGIN, json={
+            "email": "alice@example.test", "password": PASSWORD,
+        }).status_code == 200
+
+    assert [operation for operation, _ in work] == ["verify", "hash", "verify"]
+    assert len(loop_threads) == 2
+    assert all(thread not in loop_threads for _, thread in work)
+
+
+def test_signup_rechecks_join_code_after_verification(tmp_path, monkeypatch):
+    from backend import auth
+
+    app = make_app(tmp_path)
+    real_verify = auth.verify_secret
+
+    def verify_then_rotate(digest, plaintext):
+        valid = real_verify(digest, plaintext)
+        with transaction(app.state.settings.database_path) as db:
+            db.execute("UPDATE club_settings SET join_code_hash = ?",
+                       (auth.PASSWORD_HASHER.hash("new-synthetic-join-code"),))
+        return valid
+
+    monkeypatch.setattr(auth, "verify_secret", verify_then_rotate)
+    with TestClient(app) as client:
+        assert signup(client).status_code == 403
+        assert client.get("/api/session").status_code == 401
+
+
+def test_login_rechecks_account_after_verification(tmp_path, monkeypatch):
+    from backend import auth
+
+    app = make_app(tmp_path)
+    real_verify = auth.verify_secret
+
+    def verify_then_remove(digest, plaintext):
+        valid = real_verify(digest, plaintext)
+        with transaction(app.state.settings.database_path) as db:
+            db.execute("DELETE FROM users WHERE email = 'bob@example.test'")
+        return valid
+
+    with TestClient(app) as client:
+        assert signup(client).status_code == 201
+        assert signup(client, "bob").status_code == 201
+        login_client = TestClient(app)
+        monkeypatch.setattr(auth, "verify_secret", verify_then_remove)
+        assert login_client.post("/api/auth/login", headers=ORIGIN, json={
+            "email": "bob@example.test", "password": PASSWORD,
+        }).status_code == 401
+        assert login_client.get("/api/session").status_code == 401

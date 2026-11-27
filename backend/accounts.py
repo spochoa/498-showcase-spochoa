@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from backend.auth import PASSWORD_HASHER, authorize_request, json_object, normalize_join_code, public_user
+from backend.auth import PASSWORD_HASHER, authorize_request, json_object, normalize_join_code, public_user, run_password_work
 from backend.database import transaction, utc_timestamp
 
 router = APIRouter(prefix="/api")
@@ -19,7 +19,7 @@ async def change_join_code(request: Request):
     payload = await json_object(request)
     if set(payload) != {"join_code"}:
         raise HTTPException(400, "Provide a new join code.")
-    code_hash = PASSWORD_HASHER.hash(normalize_join_code(payload["join_code"]))
+    code_hash = await run_password_work(PASSWORD_HASHER.hash, normalize_join_code(payload["join_code"]))
     with transaction(request.app.state.settings.database_path) as db:
         authorize_request(request, db)
         db.execute("UPDATE club_settings SET join_code_hash = ? WHERE singleton = 1", (code_hash,))

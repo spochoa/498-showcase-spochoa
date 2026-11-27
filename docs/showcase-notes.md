@@ -23,3 +23,5 @@ Assignment adds work to My Tasks immediately, even while details are missing. **
 ## Limitations
 
 Saved drafts stay as written when event details change. Marketing has to review them against the current event before use. Live generation still needs a successful Toolkit probe. The demo uses synthetic data and local access only. Attendance CSV import, photos, and remote deployment are deferred. Password reset and login rate limiting are outside this version.
+
+The draft panel can still repaint out of order when a manual draft save overlaps Generate or Accept. Expired sessions remain in SQLite until their account is removed. The migration SQL and the schema snapshot are maintained separately and can drift. Review findings about missing rationale comments and generic variable names were deferred.

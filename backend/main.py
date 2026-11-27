@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from backend.accounts import router as accounts_router
-from backend.auth import _clear_session_cookie, authorize_dependency, get_session, router as auth_router
+from backend.auth import _clear_session_cookie, authorize_dependency, get_session, router as auth_router, run_password_work
 from backend.club_events import router as events_router
 from backend.database import initialize_database
 from backend.drafts import router as drafts_router
@@ -87,7 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def startup(app):
         settings.validate()
-        initialize_database(settings.database_path, settings.join_code)
+        await run_password_work(initialize_database, settings.database_path, settings.join_code)
         yield
 
     app = FastAPI(

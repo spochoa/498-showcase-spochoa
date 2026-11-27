@@ -11,8 +11,9 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from anyio import CapacityLimiter, to_thread
 from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from backend.database import transaction, utc_timestamp
@@ -22,7 +23,11 @@ from backend.settings import Settings
 router = APIRouter(prefix="/api/auth")
 COOKIE_NAME = "club_hub_session"
 PASSWORD_HASHER = PasswordHasher()
-DUMMY_PASSWORD_HASH = PASSWORD_HASHER.hash("invalid-login-timing-value")
+PASSWORD_WORKERS = CapacityLimiter(4)
+# A synthetic digest keeps the missing-account check on the same Argon2 path.
+DUMMY_PASSWORD_HASH = (
+    '$argon2id$v=19$m=65536,t=3,p=4$gXEhhiDKVlcfNqF7wQytWg$yUrUQiQy8B34Mwo2xYpUVbjX7u0lmUB3tI1mGXERUVg'
+)
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
@@ -175,6 +180,10 @@ def normalize_join_code(value):
     return value
 
 
+async def run_password_work(function, *args):
+    return await to_thread.run_sync(function, *args, limiter=PASSWORD_WORKERS)
+
+
 def verify_secret(digest, value):
     try:
         return PASSWORD_HASHER.verify(digest, value)
@@ -245,25 +254,39 @@ async def signup(request: Request, response: Response):
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 200:
         raise HTTPException(400, "Enter a display name of 1–200 characters.")
     join_code = normalize_join_code(payload.get("join_code"))
-    user_id = str(uuid.uuid4())
+    user, session_id, expires_at = await run_password_work(
+        create_account, settings, email, name.strip(), password, join_code,
+    )
+    _set_session_cookie(response, session_id, settings, expires_at)
+    return {"user": user}
+
+
+def current_join_code_hash(db):
+    if db.execute("SELECT 1 FROM demo_seed WHERE singleton = 1").fetchone():
+        raise HTTPException(403, "Sign-up is disabled in the demo database.")
+    return db.execute("SELECT join_code_hash FROM club_settings").fetchone()[0]
+
+
+def create_account(settings, email, name, password, join_code):
+    with transaction(settings.database_path, immediate=False) as db:
+        join_code_hash = current_join_code_hash(db)
+    if not verify_secret(join_code_hash, join_code):
+        raise HTTPException(403, "Join code is incorrect.")
     password_hash = PASSWORD_HASHER.hash(password)
+    user_id = str(uuid.uuid4())
     try:
         with transaction(settings.database_path) as db:
-            if db.execute("SELECT 1 FROM demo_seed WHERE singleton = 1").fetchone():
-                raise HTTPException(403, "Sign-up is disabled in the demo database.")
-            join_code_hash = db.execute("SELECT join_code_hash FROM club_settings").fetchone()[0]
-            if not verify_secret(join_code_hash, join_code):
-                raise HTTPException(403, "Join code is incorrect.")
+            if current_join_code_hash(db) != join_code_hash:
+                raise HTTPException(403, "Join code changed. Try the current code.")
             role = "eboard" if db.execute("SELECT 1 FROM users LIMIT 1").fetchone() else "core"
             db.execute(
                 "INSERT INTO users VALUES (?, ?, ?, ?, ?, ?)",
-                (user_id, email, password_hash, utc_timestamp(), name.strip(), role),
+                (user_id, email, password_hash, utc_timestamp(), name, role),
             )
             session_id, expires_at = _new_session(db, user_id, settings)
     except sqlite3.IntegrityError as exc:
-        raise HTTPException(409, "Account already exists.") from exc
-    _set_session_cookie(response, session_id, settings, expires_at)
-    return {"user": {"id": user_id, "email": email, "display_name": name.strip(), "role": role}}
+        raise HTTPException(status_code=409, detail="Account already exists.") from exc
+    return {"id": user_id, "email": email, "display_name": name, "role": role}, session_id, expires_at
 
 
 @router.post("/login")
@@ -286,21 +309,24 @@ async def login(request: Request, response: Response):
         password_size = settings.max_password_bytes + 1
     if not 0 < password_size <= settings.max_password_bytes:
         password = "invalid-login-password"
-    with transaction(settings.database_path) as db:
-        row = db.execute(
-            "SELECT id, email, display_name, role, password_hash FROM users WHERE email = ?", (email,)
-        ).fetchone()
-        password_hash = row["password_hash"] if row else DUMMY_PASSWORD_HASH
-        try:
-            valid = PASSWORD_HASHER.verify(password_hash, password)
-        except (VerifyMismatchError, VerificationError, InvalidHashError):
-            valid = False
-        if row is None or not valid:
-            raise HTTPException(status_code=401, detail="Invalid email or password.")
-        session_id, expires_at = _new_session(db, row["id"], settings)
-        user = public_user(row)
+    user, session_id, expires_at = await run_password_work(authenticate_account, settings, email, password)
     _set_session_cookie(response, session_id, settings, expires_at)
     return {"user": user}
+
+
+def authenticate_account(settings, email, password):
+    query = "SELECT id, email, display_name, role, password_hash FROM users WHERE email = ?"
+    with transaction(settings.database_path, immediate=False) as db:
+        account = db.execute(query, (email,)).fetchone()
+    digest = account["password_hash"] if account else DUMMY_PASSWORD_HASH
+    if not verify_secret(digest, password) or account is None:
+        raise HTTPException(401, "Invalid email or password.")
+    with transaction(settings.database_path) as db:
+        current = db.execute(query, (email,)).fetchone()
+        if current is None or current["id"] != account["id"] or current["password_hash"] != digest:
+            raise HTTPException(401, "Invalid email or password.")
+        session_id, expires_at = _new_session(db, current["id"], settings)
+        return public_user(current), session_id, expires_at
 
 
 @router.post("/logout", status_code=204)
