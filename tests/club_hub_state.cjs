@@ -9,7 +9,7 @@ function run(script) {
   const app = {replaceChildren(...children) { this.children = children; }};
   const context = vm.createContext({
     assert, appElement: app, window: {addEventListener() {}},
-    document: {querySelector: () => app},
+    document: {querySelector: () => app, getElementById: () => null},
     FormData: class { constructor(form) { return [["text", form.input.value]]; } },
     confirm: () => true,
   });

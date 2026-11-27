@@ -269,7 +269,7 @@ async function renderMonth(boardView) {
     const date = isoLocalDate(new Date(first.getFullYear(), first.getMonth(), day));
     cell.append(node("span", String(day)));
     for (const event of events.filter(record => record.event_date === date)) {
-      const entry = node("div", undefined, {class: event.cancelled_at ? "calendar-event cancelled" : "calendar-event"});
+      const entry = node("div", undefined, {class: eventStyle(event, "calendar-event")});
       entry.append(button(eventTitle(event), () => openEvent(event.id)), node("small", event.cancelled_at ? "Cancelled" : event.board_stage), renderProgress(event));
       cell.append(entry);
     }
@@ -305,11 +305,17 @@ function gapMessage(event) {
   return `${event.name}${timing} still needs ${gap}.`;
 }
 
+function eventStyle(event, base) {
+  if (event.cancelled_at) return base + " cancelled";
+  return event.all_set ? base + " all-set" : base;
+}
+
 function eventCard(event) {
-  const card = node("article", undefined, {class: event.cancelled_at ? "card event-card cancelled" : "card event-card"});
+  const card = node("article", undefined, {class: eventStyle(event, "card event-card")});
   card.append(node("small", event.event_date), button(eventTitle(event), () => openEvent(event.id)));
   const gap = gapMessage(event);
   if (event.cancelled_at) card.append(node("strong", "Cancelled"));
+  else if (event.all_set) card.append(node("strong", "✓ All set", {class: "done-label"}));
   else if (gap) card.append(node("p", gap));
   card.append(renderProgress(event));
   return card;
@@ -318,15 +324,17 @@ function eventCard(event) {
 function buildBoard(events) {
   const view = node("div");
   const board = node("div", undefined, {class: "event-board"});
-  const columns = {
-    "Needs info": "No details to chase here.",
-    "Ready to make": "Ready events will land here.",
-    "In marketing": "Flyer and post work goes here once one is done.",
-    "All set": "Finished events will get their moment here.",
-  };
-  for (const [stage, empty] of Object.entries(columns)) {
-    const column = node("section", undefined, {class: "board-column"});
-    column.append(node("h2", stage));
+  const columns = [
+    ["Needs info", "needs-info", "🧩", "No details to chase here."],
+    ["Ready to make", "ready", "⚡", "Ready events will land here."],
+    ["In marketing", "marketing", "📣", "Flyer and post work goes here once one is done."],
+    ["All set", "finished", "🎉", "Finished events will get their moment here."],
+  ];
+  for (const [stage, style, icon, empty] of columns) {
+    const column = node("section", undefined, {class: `board-column ${style}`});
+    const title = node("h2");
+    title.append(node("span", icon, {class: "stage-icon", "aria-hidden": "true"}), stage);
+    column.append(title);
     const matches = events.filter(event => !event.cancelled_at && event.board_stage === stage);
     if (!matches.length) column.append(node("p", empty, {class: "empty-state"}));
     for (const event of matches) column.append(eventCard(event));
@@ -345,19 +353,28 @@ function buildBoard(events) {
   return view;
 }
 
-function celebrateAllSet(previous, saved, request) {
-  if (!previous || previous.all_set || !saved.all_set || saved.cancelled_at || request !== screenRequest
-    || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const burst = node("div", undefined, {class: "confetti", "aria-hidden": "true"});
-  for (let index = 0; index < 16; index++) {
-    const piece = node("i");
-    const angle = index * Math.PI / 8;
-    piece.style.setProperty("--x", `${Math.cos(angle) * (70 + index * 4)}px`);
-    piece.style.setProperty("--y", `${Math.sin(angle) * (70 + index * 4)}px`);
-    burst.append(piece);
+function launchParty() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.querySelector(".party-shower")?.remove();
+  const shower = node("div", undefined, {class: "party-shower", "aria-hidden": "true"});
+  const emojis = ["🎉", "🥳", "🎊", "✨", "🪩", "⭐"];
+  const pieces = window.innerWidth <= 520 ? 26 : 54;
+  for (let index = 0; index < pieces; index++) {
+    const piece = node("span", emojis[index % emojis.length]);
+    piece.style.setProperty("--left", `${(index + Math.random()) * 100 / pieces}%`);
+    piece.style.setProperty("--delay", `${Math.random() * .45}s`);
+    piece.style.setProperty("--duration", `${1.2 + Math.random() * .65}s`);
+    piece.style.setProperty("--drift", `${Math.random() * 140 - 70}px`);
+    piece.style.setProperty("--spin", `${Math.random() * 560 - 280}deg`);
+    shower.append(piece);
   }
-  app.append(burst);
-  setTimeout(() => burst.remove(), 650);
+  document.body.append(shower);
+  setTimeout(() => shower.remove(), 2400);
+}
+
+function celebrateAllSet(previous, saved, request) {
+  if (!previous || previous.all_set || !saved.all_set || saved.cancelled_at || request !== screenRequest) return;
+  launchParty();
 }
 
 async function openEvent(id) {
@@ -366,7 +383,7 @@ async function openEvent(id) {
 }
 
 function renderReadiness(event) {
-  const section = node("section", undefined, {class: event.cancelled_at ? "card cancelled" : "card"});
+  const section = node("section", undefined, {class: eventStyle(event, "card")});
   section.append(node("h2", event.cancelled_at ? "Cancelled" : event.all_set ? "All set 🎉" : event.board_stage), renderProgress(event),
     node("p", `Event information: ${event.information_status}`));
   if (event.cancelled_at && event.cancellation_reason) section.append(node("p", event.cancellation_reason));
@@ -602,7 +619,7 @@ async function renderMyTasks() {
   if (!showScreen(request, node("h1", "My Tasks"))) return;
   if (!tasks.length && !cancelled.length) app.append(node("p", "All quiet here. Events will show up when you’re assigned to marketing."));
   for (const event of tasks) {
-    const section = node("article", undefined, {class: "card"});
+    const section = node("article", undefined, {class: eventStyle(event, "card")});
     section.append(button(eventTitle(event), () => openEvent(event.id)),
       node("p", `${event.event_date} · ${event.task_status}`),
       node("p", event.director_name || "Director not assigned"));
@@ -783,4 +800,5 @@ async function submitEditDraft(region, event, kind, draft, data) {
   }
 }
 
+document.getElementById("club-logo")?.addEventListener("click", launchParty);
 loadSession().catch(showError);
