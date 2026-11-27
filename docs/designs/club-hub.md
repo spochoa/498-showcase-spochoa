@@ -1,6 +1,6 @@
 # Club Hub
 
-Design status: Goldfish round 1 revisions applied for student review. Product requirements are in [the Club Hub spec](../club-hub-spec.md). Student approval covers the must-ship showcase scope only, including demo support and notes. Part 4 is blocked until expanded and reviewed. No second Goldfish round has run; the recorded review gate remains pending. This document does not authorize implementation in this turn.
+Design status: Student review passed for the must-ship showcase scope after Goldfish round 1, including demo support and notes. Part 4 requires an expanded design and separate review. Product requirements are in [the Club Hub spec](../club-hub-spec.md).
 
 ## 1. Problem
 

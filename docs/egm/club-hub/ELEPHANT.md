@@ -3,10 +3,10 @@
 feature: club-hub
 design_doc_path: docs/designs/club-hub.md
 date_opened: 2026-11-15
-current_step: 5
+current_step: 6
 last_update: 2026-11-17
-human_review_gate: pending
-next_step: Student review of Goldfish round 1 revisions. Do not implement or run another Goldfish round.
+human_review_gate: passed
+next_step: Implement the approved must-ship scope.
 
 ## Context loaded
 

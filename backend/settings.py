@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -98,3 +98,18 @@ class Settings:
         if not 1 <= self.mcp_port <= 65535:
             raise ValueError("MCP_PORT must be between 1 and 65535")
 
+
+
+@dataclass(frozen=True)
+class ToolkitSettings:
+    base_url: str
+    model: str
+    api_key: str = field(repr=False)
+
+    @classmethod
+    def from_env(cls) -> "ToolkitSettings":
+        return cls(
+            os.getenv("UMGPT_TOOLKIT_BASE_URL", ""),
+            os.getenv("UMGPT_TOOLKIT_MODEL", ""),
+            os.getenv("UMGPT_TOOLKIT_API_KEY", ""),
+        )

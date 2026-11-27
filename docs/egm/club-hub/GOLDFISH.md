@@ -2,7 +2,7 @@
 feature: club-hub
 design_doc_path: docs/designs/club-hub.md
 date_opened: 2026-11-16
-human_review_gate: pending
+human_review_gate: passed
 rounds: [1]
 ---
 
@@ -209,3 +209,9 @@ User authorized design/spec fixes with explicit decisions. Original reports, pro
 - **readiness:** not-yet (revisions await user review; no rerun requested)
 - **human_review_gate:** pending
 - **scope:** required showcase only; optional browser tests last; optional Part 4 blocked.
+
+### Student approval after round 1
+
+- **readiness:** ready
+- **human_review_gate:** passed
+- **scope:** must-ship only. The student closed Goldfish after one round. Part 4 and Playwright are excluded.
