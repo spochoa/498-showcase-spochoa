@@ -57,3 +57,18 @@ test("failed navigation and failed save keep the unsaved warning", () => run(`
   assert.equal(formDirty, false);
   assert.equal(draftDirty, false);
 `));
+
+test("a conflict offers only fields edited against the loaded record", () => run(`
+  let patch;
+  let offered;
+  apiRequest = async (path, method, fields) => {
+    patch = JSON.stringify(fields);
+    throw Object.assign(Error("stale"), {code: "stale_version"});
+  };
+  showEditConflict = fields => { offered = JSON.stringify(fields); };
+  await saveEvent({id: "one", version: 1},
+    {name: "My edit", location: "Old room", flyer_links: ["https://example.test"]},
+    {name: "Loaded name", location: "Old room", flyer_links: ["https://example.test"]});
+  assert.deepEqual(JSON.parse(patch), {name: "My edit", expected_version: 1});
+  assert.deepEqual(JSON.parse(offered), {name: "My edit"});
+`));

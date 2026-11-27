@@ -331,9 +331,10 @@ async function renderEventForm(event, request = ++screenRequest) {
   for (const [key, labels] of Object.entries(eventFields)) fields.append(eventControl(key, labels, event, accounts));
   form.append(fields, node("button", "Save event", {type: "submit"}));
   form.addEventListener("input", () => { formDirty = true; });
+  const loadedFields = formEventData(form, Object.fromEntries(new FormData(form)));
   bindForm(form, data => {
     if (draftDirty && !confirm("Save event details and discard unsaved draft edits?")) return;
-    return saveEvent(event, formEventData(form, data));
+    return saveEvent(event, formEventData(form, data), loadedFields);
   });
   if (!showScreen(request, node("h1", event ? event.name : "New event"), form)) return;
   if (!event) return;
@@ -349,11 +350,18 @@ async function renderEventForm(event, request = ++screenRequest) {
   }
 }
 
-async function saveEvent(event, data) {
+function changedFields(fields, baseline) {
+  return Object.fromEntries(Object.entries(fields).filter(
+    ([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline[key]),
+  ));
+}
+
+async function saveEvent(event, data, baseline) {
+  const editedFields = event && baseline ? changedFields(data, baseline) : data;
   const request = screenRequest;
   try {
     const saved = event
-      ? await apiRequest(`/api/events/${event.id}`, "PATCH", {...data, expected_version: event.version})
+      ? await apiRequest(`/api/events/${event.id}`, "PATCH", {...editedFields, expected_version: event.version})
       : await apiRequest("/api/events", "POST", data);
     if (request === screenRequest) {
       formDirty = false;
@@ -362,7 +370,7 @@ async function saveEvent(event, data) {
   } catch (error) {
     if (error.code !== "stale_version") throw error;
     if (request !== screenRequest) return;
-    await showEditConflict(data, () => loadConflictLatest(event.id), saveEvent,
+    await showEditConflict(editedFields, () => loadConflictLatest(event.id), saveEvent,
       latest => discardLocalConflict(latest, renderEventForm), eventFields);
   }
 }
@@ -596,7 +604,7 @@ async function submitEditDraft(region, event, kind, draft, data) {
       draftDirty = false;
       app.querySelector(".conflict")?.remove();
     };
-    await showEditConflict(data, async () => {
+    await showEditConflict(changedFields(data, {text: draft?.text ?? ""}), async () => {
       const drafts = await reloadDrafts();
       return {text: "", ...drafts[kind], drafts};
     }, (latest, selected) => Object.hasOwn(selected, "text")
