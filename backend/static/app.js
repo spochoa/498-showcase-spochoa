@@ -8,12 +8,6 @@ let screenRequest = 0;
 function showScreen(request, ...content) {
   if (request !== screenRequest) return false;
   app.replaceChildren(...content);
-  const heading = content[0]?.textContent;
-  for (const control of navigation.querySelectorAll("button")) {
-    const page = control.textContent === "Board" ? "Event board" : control.textContent;
-    if (page === heading) control.setAttribute("aria-current", "page");
-    else control.removeAttribute("aria-current");
-  }
   formDirty = false;
   draftDirty = false;
   return true;
@@ -257,11 +251,9 @@ async function renderMonth(boardView) {
     month = new Date(first.getFullYear(), first.getMonth() + delta, 1);
     return renderMonth(boardView);
   }
-  const newEvent = button("New event", () => renderEventForm());
-  newEvent.classList.add("primary-action");
   heading.append(button("Previous month", () => shift(-1)),
     node("h2", first.toLocaleDateString(undefined, {month: "long", year: "numeric"})),
-    button("Next month", () => shift(1)), newEvent);
+    button("Next month", () => shift(1)), button("New event", () => renderEventForm()));
   const needsInfo = events.filter(event => !event.cancelled_at && event.missing_fields.length).length;
   const summary = node("p", needsInfo ? `${needsInfo} event${needsInfo === 1 ? "" : "s"} need${needsInfo === 1 ? "s" : ""} details this month.`
     : events.some(event => !event.cancelled_at) ? "Every active event this month has the details it needs."

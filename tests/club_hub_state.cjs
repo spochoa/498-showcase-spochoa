@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const source = fs.readFileSync("backend/static/app.js", "utf8").replace(/loadSession\(\)\.catch\(showError\);\s*$/, "");
 
 function run(script) {
-  const app = {querySelectorAll: () => [], replaceChildren(...children) { this.children = children; }};
+  const app = {replaceChildren(...children) { this.children = children; }};
   const context = vm.createContext({
     assert, appElement: app, window: {addEventListener() {}},
     document: {querySelector: () => app, getElementById: () => null},
