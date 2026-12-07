@@ -1,37 +1,47 @@
 # Club Hub
 
-Private event planning for one college club board. Run locally with Python 3.11 or later.
+Private event planning for one college club board.
 
-```sh
-python -m pip install -e '.[test]'
-export SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-read -rs 'CLUB_JOIN_CODE?Initial club join code: '
-export CLUB_JOIN_CODE
-python -m uvicorn backend.main:app
-```
-
-Visit http://127.0.0.1:8000. The first signup is core board. The initial join code is required only on a fresh database. Keep credentials out of git. The default database is `runtime/club-hub.sqlite3`. Use `DATABASE_PATH` to choose a separate database. The default club timezone is `America/Detroit`.
-
-Run HTTP tests with `python -m pytest tests/ -m "not browser"`. To verify Toolkit using fake event text, set `UMGPT_TOOLKIT_API_KEY` in the environment and run `python -m scripts.check_toolkit`. Configure the verified base URL and model only after a successful probe. Club Hub works without Toolkit configuration.
-
-The must-ship showcase runs on one laptop. Attendance, photos, and remote deployment are deferred.
+> **Trying Club Hub for the showcase? Start with the fake-data demo below.** It runs on your laptop with synthetic accounts, events, and meetings. Use the demo database and keep real club information out of it.
 
 ## Synthetic demo
 
-Use a separate database. With the local settings above still exported, run:
+From the repository root, run these commands in Bash or Zsh. Use Python 3.11 or later.
 
 ```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
 export DATABASE_PATH=runtime/club-hub-demo.sqlite3
-read -rs 'CLUB_DEMO_PASSWORD?Password for the synthetic demo accounts: '
+export SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export CLUB_JOIN_CODE="$(python -c 'import secrets; print(secrets.token_urlsafe(16))')"
+printf 'Choose a demo password (at least 12 characters): '
+IFS= read -rs CLUB_DEMO_PASSWORD
+printf '\n'
 export CLUB_DEMO_PASSWORD
-python -m scripts.seed_demo
-unset CLUB_DEMO_PASSWORD
-python -m uvicorn backend.main:app
+python -m scripts.seed_demo && unset CLUB_DEMO_PASSWORD && python -m uvicorn backend.main:app
 ```
 
-Sign in as `morgan@example.test` (core board) or `riley@example.test` (e-board) using the password entered when seeding first succeeded. Use Riley's My Tasks to see waiting, ready, and completed examples. Fresh fixtures appear in the current month and include a cancelled event and an All set event. Reruns preserve saved changes and existing passwords. Create real board accounts only in a separate Club Hub database.
+Open [Club Hub on your laptop](http://127.0.0.1:8000). Sign in with the password you chose when you first seeded this database.
 
-See the [five showcase notes](docs/showcase-notes.md) for the demo walkthrough and current limitations.
+| Demo account | Try this |
+| --- | --- |
+| `morgan@example.test` | Explore the president's meeting controls, including reschedule, cancel, and restore. |
+| `riley@example.test` | Open My Tasks to see waiting, ready, and completed examples. |
+
+On a fresh demo, the calendar includes fake events and meetings. Try taking an event to **All set** to see the celebration. Rerunning the seed preserves edits and existing passwords. No Toolkit key is needed for the fake-data demo.
+
+See the [five showcase notes](docs/showcase-notes.md) for a walkthrough and current limitations.
+
+## Start with an empty local database
+
+Use a separate database to try sign-up. In the same activated environment, set `DATABASE_PATH=runtime/club-hub.sqlite3` and use an initial `CLUB_JOIN_CODE` you control. Start with `python -m uvicorn backend.main:app`. The first signup is core board. The initial join code is required only on a fresh database. Keep credentials out of git. The default club timezone is `America/Detroit`.
+
+## Tests and Toolkit
+
+Install test dependencies with `python -m pip install -e '.[test]'`, then run `python -m pytest tests/ -m "not browser"`. To verify Toolkit using fake event text, set `UMGPT_TOOLKIT_API_KEY` in the environment and run `python -m scripts.check_toolkit`. Configure the verified base URL and model after a successful probe.
+
+Attendance, photos, and remote deployment are deferred.
 
 ## Board meetings
 
