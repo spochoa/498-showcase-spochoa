@@ -161,9 +161,47 @@ def migrate_event_cancellation(db, _join_code):
 EXPECTED_COLUMNS[6] = {
     "club_events": EXPECTED_COLUMNS[5]["club_events"] | {"cancelled_at", "cancellation_reason"},
 }
+MEETING_SCHEMA = """CREATE TABLE club_president (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT
+);
+CREATE TABLE meeting_series (
+    id TEXT PRIMARY KEY NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE meeting_schedules (
+    series_id TEXT NOT NULL REFERENCES meeting_series(id),
+    effective_date TEXT NOT NULL,
+    first_date TEXT NOT NULL,
+    title TEXT NOT NULL,
+    meeting_time TEXT NOT NULL,
+    location TEXT NOT NULL,
+    PRIMARY KEY (series_id, effective_date)
+);
+CREATE TABLE meeting_changes (
+    series_id TEXT NOT NULL REFERENCES meeting_series(id),
+    original_date TEXT NOT NULL,
+    moved_date TEXT,
+    moved_time TEXT,
+    cancelled INTEGER NOT NULL DEFAULT 0 CHECK (cancelled IN (0, 1)),
+    PRIMARY KEY (series_id, original_date)
+);
+"""
+
+
+def migrate_meetings(db, _join_code):
+    execute_migration(db, MEETING_SCHEMA)
+
+
+EXPECTED_COLUMNS[7] = {
+    "club_president": {"singleton", "user_id"},
+    "meeting_series": {"id", "version"},
+    "meeting_schedules": {"series_id", "effective_date", "first_date", "title", "meeting_time", "location"},
+    "meeting_changes": {"series_id", "original_date", "moved_date", "moved_time", "cancelled"},
+}
 MIGRATIONS = {
     1: migrate_base, 2: migrate_events, 3: migrate_drafts, 4: migrate_demo_seed, 5: migrate_event_food,
-    6: migrate_event_cancellation,
+    6: migrate_event_cancellation, 7: migrate_meetings,
 }
 
 

@@ -9,6 +9,7 @@ from backend.auth import PASSWORD_HASHER
 from backend.checklists import OFFSETS, club_today
 from backend.database import inspect_schema_identity, migrate_club_schema, transaction, utc_timestamp
 from backend.settings import Settings
+from backend.meetings import insert_schedule
 
 OWNER = "club-hub-demo-v1"
 
@@ -95,6 +96,26 @@ def seed_demo_events_and_drafts(db, today, stamp):
             )
 
 
+def seed_demo_meetings(db, today):
+    db.execute("INSERT OR IGNORE INTO club_president VALUES (1, ?)", (CORE_ID,))
+    sunday = today + timedelta(days=(6 - today.weekday()) % 7)
+    for label, title, first, local_time, location in (
+        ("core", "Core board meeting", sunday, "17:00", "Room 204"),
+        ("full", "Full board meeting", sunday + timedelta(days=7), "18:00", "Room 106"),
+    ):
+        series_id = fixture_id("meeting-" + label)
+        inserted = db.execute("INSERT OR IGNORE INTO meeting_series(id) VALUES (?)", (series_id,))
+        if not inserted.rowcount:
+            continue
+        insert_schedule(db, series_id, first, (first, title, local_time, location))
+        if label == "core":
+            db.execute("INSERT INTO meeting_changes VALUES (?, ?, NULL, NULL, 1)",
+                       (series_id, first.isoformat()))
+        else:
+            db.execute("INSERT INTO meeting_changes VALUES (?, ?, ?, ?, 0)",
+                       (series_id, first.isoformat(), (first + timedelta(days=1)).isoformat(), "18:30"))
+
+
 def main(settings=None):
     password = os.getenv("CLUB_DEMO_PASSWORD", "")
     try:
@@ -109,7 +130,9 @@ def main(settings=None):
             migrate_club_schema(db, settings.join_code)
             stamp = utc_timestamp()
             seed_demo_accounts(db, password, stamp)
-            seed_demo_events_and_drafts(db, club_today(None, settings.timezone), stamp)
+            today = club_today(None, settings.timezone)
+            seed_demo_events_and_drafts(db, today, stamp)
+            seed_demo_meetings(db, today)
     except (ValueError, RuntimeError) as exc:
         print(str(exc))
         return 1

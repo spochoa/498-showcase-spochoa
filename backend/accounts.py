@@ -46,6 +46,8 @@ def remove_account(id: str, request: Request):
         row = db.execute("SELECT role FROM users WHERE id = ?", (id,)).fetchone()
         if row is None:
             raise HTTPException(404, "Account not found.")
+        if db.execute("SELECT 1 FROM club_president WHERE user_id = ?", (id,)).fetchone():
+            raise HTTPException(409, "Transfer the presidency before removing this account.")
         if row["role"] == "core" and db.execute("SELECT COUNT(*) FROM users WHERE role = 'core'").fetchone()[0] == 1:
             raise HTTPException(409, "Keep at least one core board account.")
         db.execute(

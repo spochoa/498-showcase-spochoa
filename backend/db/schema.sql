@@ -71,3 +71,29 @@ CREATE TABLE demo_seed (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
     owner TEXT NOT NULL CHECK (owner = 'club-hub-demo-v1')
 );
+
+CREATE TABLE club_president (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT
+);
+CREATE TABLE meeting_series (
+    id TEXT PRIMARY KEY NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE meeting_schedules (
+    series_id TEXT NOT NULL REFERENCES meeting_series(id),
+    effective_date TEXT NOT NULL,
+    first_date TEXT NOT NULL,
+    title TEXT NOT NULL,
+    meeting_time TEXT NOT NULL,
+    location TEXT NOT NULL,
+    PRIMARY KEY (series_id, effective_date)
+);
+CREATE TABLE meeting_changes (
+    series_id TEXT NOT NULL REFERENCES meeting_series(id),
+    original_date TEXT NOT NULL,
+    moved_date TEXT,
+    moved_time TEXT,
+    cancelled INTEGER NOT NULL DEFAULT 0 CHECK (cancelled IN (0, 1)),
+    PRIMARY KEY (series_id, original_date)
+);

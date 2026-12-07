@@ -14,6 +14,7 @@ from backend.club_events import router as events_router
 from backend.database import initialize_database
 from backend.drafts import router as drafts_router
 from backend.tasks import router as tasks_router
+from backend.meetings import initialize_president, router as meetings_router
 from backend.settings import Settings
 
 LOGGER = logging.getLogger("club_hub")
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def startup(app):
         settings.validate()
         await run_password_work(initialize_database, settings.database_path, settings.join_code)
+        await run_password_work(initialize_president, settings.database_path)
         yield
 
     app = FastAPI(
@@ -130,6 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(events_router)
     app.include_router(tasks_router)
     app.include_router(drafts_router)
+    app.include_router(meetings_router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/")

@@ -32,3 +32,15 @@ python -m uvicorn backend.main:app
 Sign in as `morgan@example.test` (core board) or `riley@example.test` (e-board) using the password entered when seeding first succeeded. Use Riley's My Tasks to see waiting, ready, and completed examples. Fresh fixtures appear in the current month and include a cancelled event and an All set event. Reruns preserve saved changes and existing passwords. Create real board accounts only in a separate Club Hub database.
 
 See the [five showcase notes](docs/showcase-notes.md) for the demo walkthrough and current limitations.
+
+## Board meetings
+
+Everyone on the board can open Meetings or find meetings on the Calendar. To
+enable meeting management on an existing club database, set
+`CLUB_PRESIDENT_EMAIL` to the email of an existing core board account and
+restart. This selects the first president once. Later transfers happen in
+Meetings. The synthetic demo already designates Morgan.
+
+To alternate core and full board meetings, create two biweekly schedules whose
+first Sundays are one week apart. Use a meeting's details to reschedule,
+cancel, or restore that occurrence.

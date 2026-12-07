@@ -144,6 +144,11 @@ POLICIES = {
     ("POST", "/api/events/{id}/drafts/{kind}/redo"): "board",
     ("POST", "/api/events/{id}/drafts/{kind}/accept"): "board",
     ("PUT", "/api/events/{id}/drafts/{kind}"): "board",
+    ("GET", "/api/meetings"): "board",
+    ("POST", "/api/meetings"): "president",
+    ("PUT", "/api/meetings/president"): "president",
+    ("PATCH", "/api/meetings/{id}"): "president",
+    ("PUT", "/api/meetings/{id}/occurrences/{day}"): "president",
 }
 
 
@@ -165,7 +170,18 @@ def authorize_request(request: Request, db=None):
         raise HTTPException(401, "Sign in required.")
     if policy == "core" and user["role"] != "core":
         raise HTTPException(403, "Core board access required.")
+    if policy == "president" and not is_president(request, user["id"], db):
+        raise HTTPException(403, "Only the president can manage meetings.")
     request.state.user = user
+
+
+def is_president(request, user_id, db=None):
+    if db is None:
+        with transaction(_settings(request).database_path, immediate=False) as connection:
+            return is_president(request, user_id, connection)
+    return db.execute(
+        "SELECT 1 FROM club_president WHERE singleton = 1 AND user_id = ?", (user_id,)
+    ).fetchone() is not None
 
 
 def authorize_dependency(request: Request):

@@ -167,6 +167,7 @@ async function renderApp() {
   if (!user) return renderAuth();
   navigation.append(
     button("Calendar", () => leaveForm(renderCalendar)),
+    button("Meetings", () => leaveForm(renderMeetings)),
     button("Board", () => leaveForm(renderBoard)),
     button("My Tasks", () => leaveForm(renderMyTasks)),
     button("Accounts", () => leaveForm(renderAccountSettings)),
@@ -261,6 +262,9 @@ async function renderMonth(boardView) {
     showScreen(request, node("h1", "Event board"), heading, summary, buildBoard(events));
     return;
   }
+  const last = isoLocalDate(new Date(first.getFullYear(), first.getMonth(), lastDay));
+  const meetingView = await loadMeetings(isoLocalDate(first), last);
+  if (request !== screenRequest) return;
   const grid = node("div", undefined, {class: "calendar"});
   for (const day of ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) grid.append(node("strong", day));
   for (let space = 0; space < first.getDay(); space++) grid.append(node("div"));
@@ -273,11 +277,164 @@ async function renderMonth(boardView) {
       entry.append(button(eventTitle(event), () => openEvent(event.id)), node("small", event.cancelled_at ? "Cancelled" : event.board_stage), renderProgress(event));
       cell.append(entry);
     }
+    for (const meeting of meetingView.meetings.filter(item => item.date === date)) {
+      cell.append(meetingCard(meeting, meetingView.can_manage, renderCalendar, true));
+    }
     grid.append(cell);
   }
   const agenda = node("div", undefined, {class: "mobile-agenda"});
-  for (const event of events) agenda.append(eventCard(event));
+  const entries = [
+    ...events.map(event => [event.event_date, () => eventCard(event)]),
+    ...meetingView.meetings.map(meeting => [meeting.date, () => meetingCard(meeting, meetingView.can_manage, renderCalendar)]),
+  ];
+  entries.sort(([firstDate], [secondDate]) => firstDate.localeCompare(secondDate));
+  for (const [, render] of entries) agenda.append(render());
   showScreen(request, node("h1", "Calendar"), heading, summary, grid, agenda);
+}
+
+function loadMeetings(start, end) {
+  return apiRequest(`/api/meetings?start=${start}&end=${end}`);
+}
+
+function meetingCard(meeting, canManage, refresh, compact = false) {
+  const base = compact ? "meeting-card meeting-compact" : "card meeting-card";
+  const card = node("article", undefined, {class: meeting.cancelled ? base + " cancelled" : base});
+  card.append(button(`💬 ${meeting.title}`, () => openMeeting(meeting, canManage, refresh)));
+  card.append(node("small", compact ? meeting.time : `${meeting.date} · ${meeting.time}`));
+  if (meeting.rescheduled) card.append(node("strong", "Rescheduled", {class: "meeting-badge"}));
+  if (meeting.cancelled) card.append(node("strong", "Cancelled", {class: "meeting-badge"}));
+  if (!compact && meeting.rescheduled) {
+    card.append(node("p", `Originally ${meeting.original_date} at ${meeting.original_time}`));
+  }
+  return card;
+}
+
+function meetingDialog(title) {
+  const dialog = node("dialog", undefined, {"aria-label": title});
+  const panel = node("section", undefined, {class: "meeting-dialog"});
+  panel.append(node("h2", title));
+  dialog.append(panel);
+  dialog.addEventListener("close", () => dialog.remove(), {once: true});
+  app.append(dialog);
+  dialog.showModal();
+  return {dialog, panel};
+}
+
+function meetingField(label, name, type, value = "", required = true) {
+  const wrapper = field(label, name, type);
+  const input = wrapper.querySelector("input");
+  input.value = value;
+  input.required = required;
+  return wrapper;
+}
+
+function openMeeting(meeting, canManage, refresh) {
+  const {dialog, panel} = meetingDialog(meeting.title);
+  panel.append(node("p", `${meeting.date} at ${meeting.time}`));
+  if (meeting.rescheduled) panel.append(node("p", `Rescheduled · Originally ${meeting.original_date} at ${meeting.original_time}`));
+  if (meeting.cancelled) panel.append(node("p", "Cancelled", {class: "meeting-badge"}));
+  if (meeting.location) {
+    panel.append(/^https?:\/\//i.test(meeting.location)
+      ? node("a", "Open meeting link", {href: meeting.location, target: "_blank", rel: "noopener"})
+      : node("p", meeting.location));
+  }
+  if (canManage) {
+    const path = `/api/meetings/${meeting.id}/occurrences/${meeting.original_date}`;
+    const update = async (action, values = {}) => {
+      await apiRequest(path, "PUT", {action, expected_version: meeting.version, ...values});
+      dialog.close();
+      await refresh();
+    };
+    const form = node("form");
+    form.append(meetingField("New date", "date", "date", meeting.date),
+      meetingField("New time", "time", "time", meeting.time),
+      node("button", "Reschedule meeting", {type: "submit"}));
+    bindForm(form, data => update("move", data));
+    panel.append(form, button(meeting.cancelled ? "Restore meeting" : "Cancel meeting", () => {
+      if (meeting.cancelled || confirm("Cancel this meeting?")) return update(meeting.cancelled ? "restore" : "cancel");
+    }));
+  }
+  panel.append(button("Close", () => dialog.close()));
+}
+
+function openSchedule(today, schedule) {
+  const {dialog, panel} = meetingDialog(schedule ? "Edit repeating schedule" : "New biweekly meeting");
+  const form = node("form");
+  const tomorrow = new Date(today + "T12:00:00");
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const effective = isoLocalDate(tomorrow);
+  if (schedule) {
+    form.append(node("p", "Changes apply from the effective date. Changes to dates that disappear from the schedule are removed."));
+    form.append(meetingField("Effective date", "effective_date", "date", effective));
+  }
+  form.append(
+    meetingField("Meeting name", "title", "text", schedule?.title),
+    meetingField("First meeting date", "first_date", "date", schedule?.first_date > effective ? schedule.first_date : schedule ? effective : today),
+    meetingField("Time", "meeting_time", "time", schedule?.meeting_time),
+    meetingField("Room or meeting link", "location", "text", schedule?.location, false),
+    node("button", "Save schedule", {type: "submit"}),
+  );
+  bindForm(form, async data => {
+    if (schedule) {
+      await apiRequest(`/api/meetings/${schedule.series_id}`, "PATCH", {...data, expected_version: schedule.version});
+    } else {
+      await apiRequest("/api/meetings", "POST", data);
+    }
+    dialog.close();
+    await renderMeetings();
+  });
+  panel.append(form, button("Close", () => dialog.close()));
+}
+
+async function openPresidentTransfer() {
+  const {accounts} = await apiRequest("/api/accounts");
+  const {dialog, panel} = meetingDialog("Transfer presidency");
+  const form = node("form");
+  const label = node("label", "New president");
+  const select = node("select", undefined, {name: "user_id", required: ""});
+  select.append(node("option", "Choose a core board member", {value: ""}));
+  for (const account of accounts.filter(account => account.role === "core" && account.id !== user.id)) {
+    select.append(node("option", account.display_name, {value: account.id}));
+  }
+  label.append(select);
+  form.append(label, node("button", "Transfer presidency", {type: "submit"}));
+  bindForm(form, async data => {
+    if (!confirm("Transfer permission to manage meetings?")) return;
+    await apiRequest("/api/meetings/president", "PUT", data);
+    dialog.close();
+    await renderMeetings();
+  });
+  panel.append(form, button("Close", () => dialog.close()));
+}
+
+async function renderMeetings() {
+  const request = ++screenRequest;
+  const current = await apiRequest("/api/events?start=2000-01-01&end=2000-01-01");
+  if (request !== screenRequest) return;
+  const start = current.club_today;
+  const end = new Date(start + "T12:00:00");
+  end.setDate(end.getDate() + 41);
+  const view = await loadMeetings(start, isoLocalDate(end));
+  if (!showScreen(request, node("h1", "Meetings"))) return;
+  if (view.can_manage) {
+    const controls = node("div", undefined, {class: "actions meeting-controls"});
+    controls.append(button("New biweekly meeting", () => openSchedule(start)),
+      button("Transfer presidency", openPresidentTransfer));
+    app.append(controls);
+    if (view.schedules.length) {
+      const schedules = node("details", undefined, {class: "card"});
+      schedules.append(node("summary", "Edit repeating schedules"));
+      for (const schedule of view.schedules) {
+        schedules.append(button(schedule.title, () => openSchedule(start, schedule)));
+      }
+      app.append(schedules);
+    }
+  }
+  app.append(node("h2", "Next six weeks"));
+  if (!view.meetings.length) app.append(node("p", "No meetings are scheduled yet."));
+  const list = node("div", undefined, {class: "meeting-list"});
+  for (const meeting of view.meetings) list.append(meetingCard(meeting, view.can_manage, renderMeetings));
+  app.append(list);
 }
 
 function eventTitle(event) {

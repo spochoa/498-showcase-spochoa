@@ -177,3 +177,16 @@ h1 { font-weight: 850; }
   .brand:hover .brand-mark, .brand:focus-visible .brand-mark, .brand:active .brand-mark { transform: none; }
   .party-shower { display: none; }
 }
+
+.meeting-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .8rem; }
+.meeting-card { display: grid; justify-items: start; gap: .35rem; align-content: start; overflow-wrap: anywhere; }
+.meeting-list .meeting-card { margin: 0; }
+.meeting-card button { background: #eee8ff; font-weight: 650; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+.meeting-card.cancelled button { background: #eeeef2; }
+.meeting-compact { margin-top: .4rem; padding: .35rem; border: 1px solid #ded1fa; border-radius: .55rem; background: #f7f2ff; }
+.meeting-card p { margin: 0; }
+.meeting-badge { color: #51329b; background: #eee5ff; padding: .2rem .4rem; border-radius: .4rem; font-size: .77rem; }
+.cancelled .meeting-badge { color: #484a52; background: #dddde4; }
+.meeting-dialog { padding: 1rem; }
+.meeting-controls, details.card summary { margin-bottom: .5rem; }
+details.card button { margin: .25rem; }
