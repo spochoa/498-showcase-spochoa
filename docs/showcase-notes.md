@@ -8,7 +8,7 @@ Board members kept event details in a spreadsheet, dates in a calendar, and mark
 
 Club Hub runs locally on one laptop. Join-code signup gives the first account the core board role. Both board roles can create, edit, and schedule events. One event record feeds the calendar, the checklist, and the assigned marketing member’s My Tasks.
 
-For the demo, sign in as Riley using the [synthetic demo setup](../README.md#synthetic-demo). Open My Tasks, then open **Board game night** and add a room. Save and return to My Tasks to see it move from **Waiting on info** to **Ready to make**. Open its checklist and use **Complete** to mark the flyer and Instagram post done. The two stories are still separate.
+For the demo, sign in as Riley using the [synthetic demo setup](../README.md#run-the-fake-data-demo-locally). Open My Tasks, then open **Board game night** and add a room. Save and return to My Tasks to see it move from **Waiting on info** to **Ready to make**. Open its checklist and use **Complete** to mark the flyer and Instagram post done. The two stories are still separate.
 
 ## AI use
 
