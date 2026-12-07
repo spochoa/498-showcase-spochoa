@@ -263,3 +263,9 @@ Generate/Accept/Edit/Redo, escaped output, and key isolation also satisfy the sp
 ### Showcase notes — required support
 
 `docs/showcase-notes.md` is a required implementation deliverable. The implementing agent writes five sections titled Problem, Build, AI use, Decisions, and Limitations. The student reviews them before the demo. Record the delivered workflow, the verified Toolkit model or the actual Generate error behavior, manual draft review after event edits, local-only access, and any deferred features. Link the notes from `README.md` and verify all five sections against the running demo before the showcase.
+
+### Board meetings follow-up
+
+Use a singleton president designation that points to a core board account. Bootstrap it from an explicit existing account selection during local setup. Only the current president can transfer it to another core account, atomically. Require transfer before removing the designated account. Server authorization checks the designation for every meeting write and gives both board roles read access.
+
+Store each meeting series with its first date, local time, and 14-day interval. Store occurrence changes by series and original local date with an optional replacement date/time and cancellation state. Expand each requested calendar range in club-local dates and include moves into the range, suppressing the original slot. Cancelling a moved occurrence retains its new slot and original-date context. Apply series edits from an effective future date so past entries keep their dates. Show the same occurrence data in Meetings and Calendar. Verify alternating Sundays, moves across month boundaries, cancellation and restore, and president-only writes. This follow-up is a design proposal pending implementation.

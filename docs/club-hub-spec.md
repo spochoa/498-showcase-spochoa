@@ -48,6 +48,14 @@ The calendar shows information completeness independently of marketing completio
 
 Either board role can cancel with confirmation and an optional reason, or restore an event. Cancelled events remain visible and greyed out on the calendar and board and are excluded from needs-info counts. The assigned marketer sees them under Cancelled for seven days with “Take down the post if it’s already up.” A current-version repeat leaves the status and reason as saved. Deletion remains core-only.
 
+## Board meetings
+
+The Meetings page shows upcoming board meetings. The shared calendar shows the same meetings alongside events. A core-board meeting and a full-board meeting can each repeat every two weeks, starting one Sunday apart. Meetings have a title, local date and time, and optional room or meeting link.
+
+All board members can see meetings. One existing core board account is designated president. Only the president can create or change schedules, reschedule individual meetings, cancel or restore meetings, or transfer the designation to another core board account.
+
+A rescheduled meeting appears once, at its new time, with a Rescheduled label and its original date and time. A cancelled meeting stays visible with a grey Cancelled label. Moving or cancelling one occurrence leaves the rest of the schedule in place. The calendar and Meetings page provide in-app reminders through their upcoming lists.
+
 ## Marketing handoff and My Tasks
 
 Assigning a marketing member immediately puts the event in that person's My Tasks, even when information is missing. No separate director submission or approval is needed.
